@@ -99,7 +99,9 @@ export default function Programmes() {
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
-                  <p className="programme-price">[PRIX] MGA</p>
+                  <p className="programme-price programme-price--on-request">
+                    Tarif indiqué après le bilan
+                  </p>
                   <a
                     className={programme.featured ? "btn btn-white" : "btn btn-outline"}
                     href={whatsappLink(`Bonjour Vélona, je souhaite en savoir plus sur le programme ${programme.duration}.`)}

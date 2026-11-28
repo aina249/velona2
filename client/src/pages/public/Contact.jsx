@@ -173,7 +173,7 @@ export default function Contact() {
               <section className="contact-test-card">
                 <h2>Pas encore sûr ?</h2>
                 <p>Faites d&apos;abord le test de vitalité, gratuit et en 3 minutes.</p>
-                <ButtonLink to="/test" variant="primary">Faire le test</ButtonLink>
+                <ButtonLink to="/test" variant="primary">Faire mon test de vitalité</ButtonLink>
               </section>
             </aside>
           </div>

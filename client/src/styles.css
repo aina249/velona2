@@ -6,6 +6,13 @@
   --green-pale: #f1f7f3;
   --terra: #c25e33;
   --terra-dark: #a84f28;
+  /* Survol des fonds terracotta : reste au-dessus de 4,5:1 avec du texte blanc. */
+  --terra-deep: #8c4121;
+  --terra-on-dark: #f6b092; /* accent décoratif sur fond vert (barres, puces, bordures) */
+  --terra-on-dark-text: #fcd9c7; /* texte terracotta sur fond vert : 4,85:1 */
+  --device-frame: #1c1c1a; /* cadre des téléphones dessinés en CSS */
+  --text-on-terra-soft: #fcede4; /* texte secondaire sur fond terracotta foncé : 4,82:1 */
+  --green-on-dark: #dcece1; /* texte secondaire sur fond vert */
   --terra-soft: #f6e3d8;
   --cream: #faf7f2;
   --white: #ffffff;
@@ -29,6 +36,17 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --duration: 240ms;
   --shadow-raised: 0 18px 44px rgba(31, 107, 79, 0.12);
+
+  /* Échelle typographique du site public : une taille par rôle. */
+  --fs-display: clamp(38px, 5.4vw, 72px); /* titre principal de page (h1) */
+  --fs-h2: clamp(30px, 3.8vw, 52px); /* titre de section */
+  --fs-h3: clamp(20px, 2vw, 28px); /* titre de carte */
+  --fs-lead: clamp(18px, 1.7vw, 22px); /* chapeau, texte d'introduction */
+  --fs-body-lg: clamp(16px, 1.3vw, 18px); /* texte des cartes et listes */
+  --fs-body: 16px;
+  --fs-small: 14px;
+  --fs-xs: 13px; /* surtitres et pastilles */
+  --fs-numeral: clamp(44px, 5vw, 72px); /* chiffres décoratifs (étapes, durées) */
 }
 
 *,
@@ -316,11 +334,12 @@ button {
   cursor: not-allowed;
 }
 .btn-primary {
-  background: var(--terra);
+  /* terra-dark : 5,5:1 avec le blanc (terra seul : 4,25:1, sous le seuil AA). */
+  background: var(--terra-dark);
   color: #fff;
 }
 .btn-primary:not(:disabled):hover {
-  background: var(--terra-dark);
+  background: var(--terra-deep);
   transform: translateY(-1px);
   box-shadow: 0 8px 18px rgba(194, 94, 51, 0.28);
   color: #fff;
@@ -3204,7 +3223,7 @@ textarea.input {
   overflow: hidden;
   max-width: 1100px;
   margin: 0 auto;
-  background: var(--terra);
+  background: var(--terra-dark);
   border-radius: 40px;
   padding: 76px 32px;
   text-align: center;

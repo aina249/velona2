@@ -4,6 +4,7 @@ import { useAuth } from '../../lib/auth';
 import { Button, ButtonLink, Field, Input, ErrorBox, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import PublicHeader from './PublicHeader';
+import PublicFooter from './PublicFooter';
 
 export const QUESTIONS = [
   { topic: 'Énergie', text: 'Comment est votre énergie au quotidien ?', opts: ['Stable toute la journée', 'Fatigue en fin de journée seulement', 'Fatigue dès le matin, besoin de café', 'Épuisement permanent, même au réveil'], tip: ['Mieux répartir vos repas', 'Pour une énergie plus stable toute la journée.'] },
@@ -154,16 +155,8 @@ export default function Test() {
           </div>
         ) : null}
       </main>
-      {step === 0 ? (
-        <footer className="test-public-footer">
-          <div className="test-public-footer-inner">
-            <p className="test-public-footer-brand">Vélona</p>
-            <p>Conseils en nutrition et hygiène de vie, ne remplace pas un avis médical.</p>
-            <a href="/contact">FAQ &amp; contact</a>
-            <a href="/connexion">Déjà client ? Se connecter</a>
-          </div>
-        </footer>
-      ) : null}
+      {/* Pas de pied de page pendant les questions, pour garder l'attention sur le test. */}
+      {step === 0 || step === 13 ? <PublicFooter /> : null}
     </div>
   );
 }

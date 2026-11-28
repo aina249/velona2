@@ -12,38 +12,38 @@
 }
 
 .vac-home :where(a, button, input, textarea, select):focus-visible {
-  outline: 3px solid #d9774b;
+  outline: 3px solid var(--green);
   outline-offset: 3px;
 }
 
 /* Alias de la maquette source : quelques sections publiques utilisent encore
    ces noms courts. Ils reprennent les variantes accessibles du kit commun. */
 .vac-home .btn-p {
-  color: #fff;
-  background: var(--terra);
+  color: var(--white);
+  background: var(--terra-dark);
 }
 
 .vac-home .btn-p:not(:disabled):hover {
-  color: #fff;
-  background: var(--terra-dark);
+  color: var(--white);
+  background: var(--terra-deep);
   box-shadow: 0 8px 18px rgba(194, 94, 51, 0.28);
 }
 
 .vac-home .btn-o {
   color: var(--green);
-  background: #fff;
+  background: var(--white);
   border-color: var(--green);
 }
 
 .vac-home .btn-o:not(:disabled):hover {
-  color: #fff;
+  color: var(--white);
   background: var(--green);
 }
 
 .vac-home .btn-w {
   color: var(--green);
-  background: #fff;
-  border-color: #fff;
+  background: var(--white);
+  border-color: var(--white);
 }
 
 .vac-home .vac-hero,
@@ -200,7 +200,7 @@
   }
 
   .vac-home .vac-h1 {
-    font-size: clamp(42px, 5vw, 58px);
+    font-size: var(--fs-display);
   }
 }
 
@@ -224,7 +224,7 @@
   .vac-home .vac-h1,
   .vac-home:not(.vac-home--landing) .vac-hero .vac-h1 {
     max-width: 13ch;
-    font-size: clamp(38px, 11vw, 52px);
+    font-size: var(--fs-display);
   }
 
   .vac-home .vac-hero .vac-lead {
@@ -300,7 +300,7 @@
   margin: 0;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(46px, 5.5vw, 76px);
+  font-size: var(--fs-display);
   font-weight: 700;
   letter-spacing: -0.055em;
   line-height: 1.03;
@@ -311,7 +311,7 @@
   max-width: 820px;
   margin: 30px auto 0;
   color: var(--ink-2);
-  font-size: clamp(18px, 2vw, 25px);
+  font-size: var(--fs-lead);
   line-height: 1.55;
 }
 
@@ -350,7 +350,7 @@
 }
 
 .programme-offer--featured {
-  color: #fff;
+  color: var(--white);
   background: var(--green);
   border-color: var(--green);
   box-shadow: 0 22px 48px rgba(31, 107, 79, 0.18);
@@ -362,11 +362,11 @@
   left: 50%;
   min-width: 134px;
   padding: 9px 18px;
-  color: #fff;
-  font-size: 14px;
+  color: var(--white);
+  font-size: var(--fs-small);
   font-weight: 700;
   text-align: center;
-  background: var(--terra);
+  background: var(--terra-dark);
   border-radius: 999px;
   transform: translateX(-50%);
 }
@@ -374,19 +374,19 @@
 .programme-offer-eyebrow {
   margin: 0 0 10px;
   color: var(--terra-dark);
-  font-size: clamp(18px, 1.6vw, 23px);
+  font-size: var(--fs-lead);
   font-weight: 700;
 }
 
 .programme-offer--featured .programme-offer-eyebrow {
-  color: #f5b092;
+  color: var(--terra-on-dark-text);
 }
 
 .programme-offer h2 {
   margin: 0;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(48px, 4vw, 66px);
+  font-size: var(--fs-numeral);
   font-weight: 700;
   letter-spacing: -0.055em;
   line-height: 1;
@@ -394,7 +394,7 @@
 
 .programme-offer--featured h2,
 .programme-offer--featured .programme-price {
-  color: #fff;
+  color: var(--white);
 }
 
 .programme-progress {
@@ -402,7 +402,7 @@
   height: 10px;
   margin: 28px 0 34px;
   overflow: hidden;
-  background: #e8e2d6;
+  background: var(--line);
   border-radius: 99px;
 }
 
@@ -418,19 +418,19 @@
 }
 
 .programme-offer--featured .programme-progress span {
-  background: #f7ad88;
+  background: var(--terra-on-dark);
 }
 
 .programme-offer-summary {
   min-height: 3.2em;
   margin: 0 0 28px;
   color: var(--ink-2);
-  font-size: clamp(17px, 1.65vw, 22px);
+  font-size: var(--fs-body-lg);
   line-height: 1.55;
 }
 
 .programme-offer--featured .programme-offer-summary {
-  color: #e3eee7;
+  color: var(--green-soft);
 }
 
 .programme-offer ul {
@@ -445,7 +445,7 @@
 .programme-offer li {
   position: relative;
   padding-left: 31px;
-  font-size: clamp(16px, 1.45vw, 20px);
+  font-size: var(--fs-body-lg);
   line-height: 1.4;
 }
 
@@ -460,16 +460,29 @@
 }
 
 .programme-offer--featured li::before {
-  color: #f4c2aa;
+  color: var(--terra-on-dark);
 }
 
 .programme-price {
   margin: 36px 0 26px;
   color: var(--ink);
   font-family: var(--font-head);
-  font-size: clamp(27px, 2.5vw, 37px);
+  font-size: var(--fs-h3);
   font-weight: 700;
   letter-spacing: -0.04em;
+}
+
+/* Tant que les tarifs ne sont pas publiés : mention discrète, pas un faux prix. */
+.programme-price--on-request {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.programme-offer--featured .programme-price--on-request {
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .programme-offer .btn {
@@ -479,7 +492,7 @@
 .programmes-meals-note {
   margin: 38px 0 0;
   color: var(--muted);
-  font-size: clamp(16px, 1.6vw, 21px);
+  font-size: var(--fs-body-lg);
   text-align: center;
 }
 
@@ -490,12 +503,12 @@
 
 .programmes-objectives {
   padding: clamp(78px, 10vw, 144px) 0;
-  background: #fff;
+  background: var(--white);
 }
 
 .programmes-objectives h2 {
   margin-bottom: clamp(36px, 5vw, 66px);
-  font-size: clamp(40px, 4.8vw, 66px);
+  font-size: var(--fs-h2);
   text-align: center;
 }
 
@@ -517,14 +530,14 @@
   margin: 0 0 16px;
   color: var(--ink);
   font-family: var(--font-head);
-  font-size: clamp(21px, 2vw, 27px);
+  font-size: var(--fs-h3);
   line-height: 1.28;
 }
 
 .programme-objective p {
   margin: 0;
   color: var(--ink-2);
-  font-size: clamp(16px, 1.5vw, 20px);
+  font-size: var(--fs-body-lg);
   line-height: 1.55;
 }
 
@@ -534,22 +547,22 @@
 
 .programmes-help-card {
   padding: clamp(42px, 7vw, 88px) 26px;
-  color: #fff;
+  color: var(--white);
   text-align: center;
   background: var(--green);
   border-radius: 42px;
 }
 
 .programmes-help h2 {
-  color: #fff;
-  font-size: clamp(36px, 4.3vw, 60px);
+  color: var(--white);
+  font-size: var(--fs-h2);
 }
 
 .programmes-help p {
   max-width: 660px;
   margin: 18px auto 30px;
-  color: #dcece1;
-  font-size: clamp(17px, 1.7vw, 22px);
+  color: var(--green-on-dark);
+  font-size: var(--fs-lead);
   line-height: 1.55;
 }
 
@@ -603,7 +616,7 @@
 /* Repas livrés */
 .meals-hero {
   overflow: hidden;
-  background: #f7e1d5;
+  background: var(--terra-soft);
 }
 
 .meals-hero-inner {
@@ -627,7 +640,7 @@
   margin: 0;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(45px, 5.4vw, 76px);
+  font-size: var(--fs-display);
   font-weight: 700;
   letter-spacing: -0.06em;
   line-height: 1.04;
@@ -637,7 +650,7 @@
 .meals-hero-copy > p:not(.vac-eyebrow) {
   margin: 30px 0 34px;
   color: var(--ink-2);
-  font-size: clamp(18px, 2vw, 25px);
+  font-size: var(--fs-lead);
   line-height: 1.55;
 }
 
@@ -647,47 +660,24 @@
   gap: 14px;
 }
 
+/* Photo de plats en grand, téléphone posé en avant sur son coin bas gauche. */
 .meals-hero-art {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: clamp(18px, 2vw, 34px);
-  min-height: 0;
-  padding-block: 28px;
+  width: min(100%, 560px);
+  margin-inline: auto;
+  padding-bottom: 7%;
 }
 
 .meals-hero-art::after {
   display: none;
 }
 
-.meals-hero-mark {
+.meals-hero-art .meals-hero-phone {
   position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 0;
-  width: min(250px, 43%);
-  opacity: 0.42;
-}
-
-.meals-hero-phone {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: min(100%, 250px);
-  justify-self: center;
-  border-radius: clamp(23px, 2vw, 34px);
-  box-shadow: 0 30px 58px rgba(79, 64, 51, 0.22);
-}
-
-.meals-hero-phone--formula {
-  top: auto;
-  left: auto;
-}
-
-.meals-hero-phone--menu {
-  right: auto;
-  bottom: auto;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: 36%;
 }
 
 .meals-how {
@@ -696,7 +686,7 @@
 }
 
 .meals-how h2 {
-  font-size: clamp(40px, 4.7vw, 66px);
+  font-size: var(--fs-h2);
 }
 
 .meals-how-line {
@@ -713,7 +703,7 @@
   left: 4%;
   height: 5px;
   content: "";
-  background: #ebe4d8;
+  background: var(--line);
   border-radius: 99px;
 }
 
@@ -725,7 +715,7 @@
   display: inline-grid;
   width: 54px;
   height: 54px;
-  color: #fff;
+  color: var(--white);
   font-size: 30px;
   line-height: 1;
   place-items: center;
@@ -786,9 +776,9 @@
 
 .meals-how-grid article > p {
   margin: 0 0 8px;
-  color: #df7b48;
+  color: var(--terra);
   font-family: var(--font-head);
-  font-size: clamp(42px, 5vw, 70px);
+  font-size: var(--fs-numeral);
   font-weight: 700;
   line-height: 1;
 }
@@ -797,18 +787,18 @@
   margin: 12px 0 14px;
   color: var(--ink);
   font-family: var(--font-head);
-  font-size: clamp(22px, 2.1vw, 30px);
+  font-size: var(--fs-h3);
 }
 
 .meals-how-grid span {
   color: var(--ink-2);
-  font-size: clamp(16px, 1.55vw, 20px);
+  font-size: var(--fs-body-lg);
   line-height: 1.55;
 }
 
 .meals-formulas {
   padding: clamp(82px, 10vw, 144px) 0;
-  background: #fff;
+  background: var(--white);
 }
 
 .meals-section-heading {
@@ -819,14 +809,14 @@
 .meals-section-heading h2,
 .meals-menu h2,
 .meals-commitment h2 {
-  font-size: clamp(40px, 4.8vw, 66px);
+  font-size: var(--fs-h2);
 }
 
 .meals-section-heading p {
   max-width: 750px;
   margin: 20px auto 0;
   color: var(--muted);
-  font-size: clamp(16px, 1.65vw, 21px);
+  font-size: var(--fs-lead);
   line-height: 1.55;
 }
 
@@ -846,7 +836,7 @@
 }
 
 .meal-formula--featured {
-  color: #fff;
+  color: var(--white);
   background: var(--green);
   box-shadow: 0 20px 44px rgba(31, 107, 79, 0.16);
 }
@@ -855,35 +845,35 @@
   margin: 0;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(32px, 3.4vw, 48px);
+  font-size: var(--fs-h3);
   letter-spacing: -0.05em;
 }
 
 .meal-formula--featured h3 {
-  color: #fff;
+  color: var(--white);
 }
 
 .meal-formula-amount {
   margin: 8px 0 28px;
   color: var(--terra-dark);
-  font-size: clamp(17px, 1.7vw, 22px);
+  font-size: var(--fs-lead);
   font-weight: 700;
 }
 
 .meal-formula--featured .meal-formula-amount {
-  color: #f7ad88;
+  color: var(--terra-on-dark-text);
 }
 
 .meal-formula > p:not(.meal-formula-amount) {
   flex: 1;
   margin: 0 0 28px;
   color: var(--ink-2);
-  font-size: clamp(16px, 1.55vw, 20px);
+  font-size: var(--fs-body-lg);
   line-height: 1.55;
 }
 
 .meal-formula--featured > p:not(.meal-formula-amount) {
-  color: #e3eee7;
+  color: var(--green-soft);
 }
 
 .meal-formula .btn {
@@ -898,72 +888,22 @@
   padding: clamp(88px, 11vw, 156px) 0;
 }
 
-.meals-menu-inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
-  align-items: center;
-  gap: clamp(42px, 9vw, 140px);
-}
 
-.meals-menu-copy .vac-eyebrow {
-  margin-bottom: 18px;
-}
 
-.meals-menu-list {
-  display: grid;
-  gap: 16px;
-  margin-top: 34px;
-}
 
-.meals-menu-list article {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 20px clamp(18px, 2.3vw, 30px);
-  background: #fff;
-  border-radius: 22px;
-  box-shadow: 0 10px 22px rgba(31, 107, 79, 0.05);
-}
 
-.meals-menu-list h3 {
-  margin: 0 0 4px;
-  color: var(--ink);
-  font-size: clamp(17px, 1.6vw, 22px);
-}
 
-.meals-menu-list p {
-  margin: 0;
-  color: var(--muted);
-  font-size: clamp(14px, 1.35vw, 18px);
-}
 
-.meals-menu-list span {
-  flex: 0 0 auto;
-  padding: 6px 12px;
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 700;
-  background: var(--green-soft);
-  border-radius: 999px;
-}
 
-.meals-menu-phone {
-  display: block;
-  width: min(100%, 360px);
-  margin-inline: auto;
-  border-radius: 34px;
-  box-shadow: 0 28px 62px rgba(31, 107, 79, 0.18);
-}
 
 .meals-commitment {
   padding: clamp(76px, 9vw, 132px) 0 clamp(60px, 8vw, 112px);
-  color: #fff;
+  color: var(--white);
   background: var(--green);
 }
 
 .meals-commitment h2 {
-  color: #fff;
+  color: var(--white);
   text-align: center;
 }
 
@@ -983,16 +923,16 @@
 
 .meals-commitment-grid h3 {
   margin: 0 0 16px;
-  color: #fff;
+  color: var(--white);
   font-family: var(--font-head);
-  font-size: clamp(20px, 1.85vw, 26px);
+  font-size: var(--fs-h3);
 }
 
 .meals-commitment-grid p,
 .meals-delivery-note {
   margin: 0;
-  color: #dcece1;
-  font-size: clamp(16px, 1.45vw, 19px);
+  color: var(--green-on-dark);
+  font-size: var(--fs-body-lg);
   line-height: 1.55;
 }
 
@@ -1002,8 +942,7 @@
 }
 
 @media (max-width: 900px) {
-  .meals-hero-inner,
-  .meals-menu-inner {
+  .meals-hero-inner {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1028,10 +967,6 @@
     min-height: 0;
   }
 
-  .meals-hero-phone {
-    width: 100%;
-    max-width: 180px;
-  }
 
   .meals-how-grid,
   .meals-formulas-grid,
@@ -1048,10 +983,6 @@
     margin-top: 40px;
   }
 
-  .meals-menu-list article {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 
 /* FAQ & contact */
@@ -1073,7 +1004,7 @@
   margin: 0;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(50px, 6vw, 84px);
+  font-size: var(--fs-display);
   font-weight: 700;
   letter-spacing: -0.06em;
   line-height: 1.02;
@@ -1083,7 +1014,7 @@
 .contact-hero p:last-child {
   margin: 24px auto 0;
   color: var(--ink-2);
-  font-size: clamp(19px, 2.1vw, 28px);
+  font-size: var(--fs-lead);
 }
 
 .contact-reservation {
@@ -1101,7 +1032,7 @@
   display: grid;
   gap: 28px;
   padding: clamp(32px, 4.4vw, 62px);
-  background: #fff;
+  background: var(--white);
   border-radius: 38px;
   box-shadow: 0 22px 58px rgba(31, 107, 79, 0.1);
 }
@@ -1112,7 +1043,7 @@
   margin: 0;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(33px, 3.5vw, 50px);
+  font-size: var(--fs-h3);
   letter-spacing: -0.045em;
 }
 
@@ -1134,7 +1065,7 @@
   display: grid;
   gap: 10px;
   color: var(--ink);
-  font-size: 17px;
+  font-size: var(--fs-body-lg);
   font-weight: 700;
 }
 
@@ -1150,8 +1081,8 @@
   color: var(--ink);
   font: inherit;
   font-weight: 400;
-  background: #fff;
-  border: 1px solid #dcd3c4;
+  background: var(--white);
+  border: 1px solid var(--line-2);
   border-radius: 18px;
   outline: none;
   transition: border-color var(--public-fast), box-shadow var(--public-fast);
@@ -1170,7 +1101,7 @@
 
 .contact-reservation-form input::placeholder,
 .contact-reservation-form textarea::placeholder {
-  color: #9a978f;
+  color: var(--muted);
 }
 
 .contact-reservation-form input:focus,
@@ -1182,7 +1113,7 @@
 .contact-format legend {
   margin-bottom: 13px;
   color: var(--ink);
-  font-size: 17px;
+  font-size: var(--fs-body-lg);
   font-weight: 700;
 }
 
@@ -1197,17 +1128,17 @@
   padding: 0 28px;
   color: var(--ink);
   font: inherit;
-  font-size: 18px;
+  font-size: var(--fs-body-lg);
   cursor: pointer;
-  background: #fff;
-  border: 1px solid #dcd3c4;
+  background: var(--white);
+  border: 1px solid var(--line-2);
   border-radius: 18px;
   transition: color var(--public-fast), background var(--public-fast), border-color var(--public-fast);
 }
 
 .contact-format button.is-selected,
 .contact-format button:hover {
-  color: #fff;
+  color: var(--white);
   background: var(--green);
   border-color: var(--green);
 }
@@ -1217,7 +1148,7 @@
   align-items: flex-start;
   gap: 12px;
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: var(--fs-small);
   line-height: 1.5;
 }
 
@@ -1244,7 +1175,7 @@
 }
 
 .contact-details-card {
-  color: #fff;
+  color: var(--white);
   background: var(--green);
 }
 
@@ -1260,7 +1191,7 @@
   height: 76px;
   object-fit: cover;
   object-position: center top;
-  border: 3px solid #f6b092;
+  border: 3px solid var(--terra-on-dark);
   border-radius: 50%;
 }
 
@@ -1272,18 +1203,18 @@
 
 .contact-expert strong {
   font-family: var(--font-head);
-  font-size: 20px;
+  font-size: var(--fs-lead);
 }
 
 .contact-expert span {
-  color: #dcece1;
-  font-size: 16px;
+  color: var(--green-on-dark);
+  font-size: var(--fs-body);
   line-height: 1.45;
 }
 
 .contact-details-card h2 {
-  color: #fff;
-  font-size: clamp(31px, 3vw, 43px);
+  color: var(--white);
+  font-size: var(--fs-h3);
 }
 
 .contact-details-card dl {
@@ -1298,15 +1229,15 @@
 }
 
 .contact-details-card dt {
-  color: #fff;
-  font-size: 17px;
+  color: var(--white);
+  font-size: var(--fs-body-lg);
   font-weight: 700;
 }
 
 .contact-details-card dd {
   margin: 0;
-  color: #dcece1;
-  font-size: 17px;
+  color: var(--green-on-dark);
+  font-size: var(--fs-body-lg);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1316,29 +1247,29 @@
 }
 
 .contact-test-card {
-  background: #f5dfd2;
+  background: var(--terra-soft);
 }
 
 .contact-test-card h2 {
   color: var(--terra-dark);
-  font-size: clamp(28px, 2.8vw, 39px);
+  font-size: var(--fs-h3);
 }
 
 .contact-test-card p {
   margin: 20px 0 28px;
   color: var(--ink-2);
-  font-size: 17px;
+  font-size: var(--fs-body-lg);
   line-height: 1.55;
 }
 
 .contact-faq {
   padding: clamp(84px, 10vw, 146px) 0;
-  background: #e3eee7;
+  background: var(--green-soft);
 }
 
 .contact-faq h2 {
   margin-bottom: clamp(36px, 5vw, 64px);
-  font-size: clamp(44px, 5.3vw, 72px);
+  font-size: var(--fs-h2);
   text-align: center;
 }
 
@@ -1351,7 +1282,7 @@
 
 .contact-faq-item {
   overflow: hidden;
-  background: #fff;
+  background: var(--white);
   border-radius: 22px;
 }
 
@@ -1370,7 +1301,7 @@
   color: var(--ink);
   font: inherit;
   font-family: var(--font-head);
-  font-size: clamp(18px, 1.8vw, 25px);
+  font-size: var(--fs-lead);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -1395,7 +1326,7 @@
   max-width: 760px;
   margin: 0;
   color: var(--ink-2);
-  font-size: 17px;
+  font-size: var(--fs-body-lg);
   line-height: 1.6;
 }
 
@@ -1479,7 +1410,7 @@
   min-height: 34px;
   padding: 6px 14px;
   color: var(--green);
-  font-size: 14px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   background: var(--green-soft);
   border-radius: 999px;
@@ -1488,7 +1419,7 @@
 .test-intro-kicker {
   margin: 28px 0 10px;
   color: var(--terra-dark);
-  font-size: 14px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1499,7 +1430,7 @@
   margin: 0;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(54px, 6.5vw, 86px);
+  font-size: var(--fs-display);
   font-weight: 700;
   letter-spacing: -0.065em;
   line-height: 0.98;
@@ -1510,7 +1441,7 @@
   max-width: 550px;
   margin: 28px 0 24px;
   color: var(--ink-2);
-  font-size: clamp(18px, 1.9vw, 24px);
+  font-size: var(--fs-lead);
   line-height: 1.55;
 }
 
@@ -1526,9 +1457,9 @@
 .test-intro-topics li {
   padding: 7px 12px;
   color: var(--green);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 700;
-  background: #fff;
+  background: var(--white);
   border: 1px solid var(--line);
   border-radius: 999px;
 }
@@ -1541,7 +1472,7 @@
 .test-intro-reassurance {
   margin: 16px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-small);
 }
 
 .test-intro-art {
@@ -1553,7 +1484,7 @@
 .test-intro-art-shape {
   position: absolute;
   inset: 7% 3% 5% 10%;
-  background: #f7e1d5;
+  background: var(--terra-soft);
   border-radius: 44% 56% 44% 50%;
   transform: rotate(-4deg);
 }
@@ -1580,51 +1511,18 @@
   padding: 18px 22px;
   color: var(--green);
   font-family: var(--font-head);
-  font-size: clamp(16px, 1.7vw, 22px);
+  font-size: var(--fs-body-lg);
   font-weight: 700;
   line-height: 1.25;
-  background: #fff;
+  background: var(--white);
   border-radius: 18px;
   box-shadow: 0 16px 36px rgba(31, 107, 79, 0.13);
 }
 
-.test-public-footer {
-  width: 100%;
-  padding: 34px 0;
-  color: #d8d4cc;
-  font-size: 14px;
-  background: #1a1a18;
-}
 
-.test-public-footer-inner {
-  display: flex;
-  width: min(100% - 40px, 1200px);
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px 34px;
-  margin: 0 auto;
-}
 
-.test-public-footer p {
-  flex: 1;
-  margin: 0;
-  color: #b8b3a9;
-}
 
-.test-public-footer-brand {
-  flex: 0 0 auto !important;
-  color: #fff !important;
-  font-family: var(--font-head);
-  font-size: 27px;
-  font-weight: 700;
-}
 
-.test-public-footer a {
-  flex: 0 0 auto;
-  color: #fff;
-  font-weight: 700;
-  text-decoration: none;
-}
 
 @media (max-width: 800px) {
   .test-page--public .test-intro {
@@ -1641,13 +1539,12 @@
 }
 
 @media (max-width: 640px) {
-  .test-page--public .test-main,
-  .test-public-footer-inner {
+  .test-page--public .test-main {
     width: min(100% - 32px, 620px);
   }
 
   .test-page--public .test-intro h1 {
-    font-size: clamp(47px, 14vw, 64px);
+    font-size: var(--fs-display);
   }
 
   .test-intro-art {
@@ -1704,7 +1601,7 @@
   inset: 1.5%;
   content: "";
   pointer-events: none;
-  border: 3px dashed #df7b48;
+  border: 3px dashed var(--terra);
   border-radius: 50%;
 }
 
@@ -1725,7 +1622,7 @@
 
 .vac-about-page .about-intro h1 {
   max-width: none;
-  font-size: clamp(48px, 5.8vw, 78px);
+  font-size: var(--fs-display);
 }
 
 .vac-about-page .about-role {
@@ -1736,19 +1633,11 @@
   max-width: 720px;
   margin-top: 34px;
   padding: 0;
-  font-size: clamp(20px, 2.15vw, 27px);
+  font-size: var(--fs-lead);
   font-style: normal;
   border: 0;
 }
 
-.vac-about-page .about-quote-note {
-  margin-left: 0;
-  padding: 0;
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 500;
-  background: transparent;
-}
 
 .vac-about-page .about-intro-copy > .btn {
   display: none;
@@ -1769,25 +1658,25 @@
 .vac-about-page .about-purpose-copy,
 .vac-about-page .about-purpose-copy p {
   max-width: 820px;
-  color: #dcece1;
+  color: var(--green-on-dark);
 }
 
 .vac-about-page .about-purpose .about-kicker {
-  color: #f6b092;
+  color: var(--terra-on-dark-text);
 }
 
 .vac-about-page .about-purpose .about-word {
   margin-bottom: 22px;
-  color: #fff;
-  font-size: clamp(65px, 8vw, 105px);
+  color: var(--white);
+  font-size: var(--fs-numeral);
 }
 
 .vac-about-page .about-purpose .about-word-meaning {
-  color: #dcece1;
+  color: var(--green-on-dark);
 }
 
 .vac-about-page .about-purpose .about-word-meaning strong {
-  color: #fff;
+  color: var(--white);
 }
 
 .vac-about-page .about-pillars {
@@ -1805,7 +1694,7 @@
 }
 
 .vac-about-page .about-section-heading .vac-h2 {
-  font-size: clamp(44px, 5vw, 66px);
+  font-size: var(--fs-h2);
 }
 
 .vac-about-page .about-pillar {
@@ -1831,25 +1720,19 @@
 
 .vac-about-page .about-pillar h3 {
   color: var(--ink);
-  font-size: clamp(24px, 2.4vw, 31px);
+  font-size: var(--fs-h3);
 }
 
 .vac-about-page .about-journey {
   padding: clamp(72px, 9vw, 126px) 0;
-  background: #fff;
+  background: var(--white);
 }
 
 .vac-about-page .about-journey-inner {
   align-items: center;
 }
 
-.vac-about-page .about-journey-image::before {
-  background: var(--green-soft);
-}
 
-.vac-about-page .about-journey-image img {
-  height: min(530px, 42vw);
-}
 
 .vac-about-page .about-timeline-intro {
   display: none;
@@ -1863,7 +1746,7 @@
   align-items: center;
   padding: clamp(48px, 6vw, 82px) 28px;
   text-align: center;
-  background: var(--terra);
+  background: var(--terra-dark);
   border-radius: 42px;
   box-shadow: none;
 }
@@ -1875,7 +1758,7 @@
 
 .vac-about-page .about-cta h2 {
   max-width: none;
-  font-size: clamp(40px, 4.8vw, 68px);
+  font-size: var(--fs-h2);
 }
 
 .vac-about-page .about-cta .btn-white {
@@ -1965,23 +1848,23 @@
 }
 
 .vac-home .methode-eyebrow {
-  color: #f6b092;
-  font-size: 15px;
+  color: var(--terra-on-dark-text);
+  font-size: var(--fs-xs);
   letter-spacing: 0.12em;
 }
 
 .vac-home .methode-h1 {
   max-width: 13ch;
-  color: #fff;
-  font-size: clamp(50px, 6.3vw, 82px);
+  color: var(--white);
+  font-size: var(--fs-display);
   letter-spacing: -0.06em;
   line-height: 1.02;
 }
 
 .vac-home .methode-lead {
   max-width: 730px;
-  color: #dcece1;
-  font-size: clamp(19px, 2.1vw, 27px);
+  color: var(--green-on-dark);
+  font-size: var(--fs-lead);
   line-height: 1.55;
 }
 
@@ -2004,21 +1887,21 @@
 
 .vac-home .methode-step-badge {
   margin-bottom: 18px;
-  color: #df7b48;
-  font-size: clamp(52px, 6vw, 86px);
+  color: var(--terra);
+  font-size: var(--fs-numeral);
 }
 
 .vac-home .methode-step-title {
   margin-bottom: 24px;
   color: var(--green);
-  font-size: clamp(42px, 4.6vw, 64px);
+  font-size: var(--fs-h2);
   letter-spacing: -0.055em;
 }
 
 .vac-home .methode-step-list {
   max-width: 680px;
   margin-bottom: 30px;
-  font-size: clamp(17px, 1.7vw, 22px);
+  font-size: var(--fs-body-lg);
   line-height: 1.55;
 }
 
@@ -2092,10 +1975,10 @@
   top: 0;
   bottom: auto;
   left: 0;
-  width: 72%;
-  height: 100%;
+  width: 74%;
+  height: 90%;
   overflow: hidden;
-  background: #e6f0eb;
+  background: var(--green-soft);
   border-radius: 34px;
   box-shadow: 0 26px 54px rgba(31, 107, 79, 0.13);
 }
@@ -2108,19 +1991,15 @@
   object-position: center top;
 }
 
+/* Le téléphone déborde légèrement du bord droit du portrait, en bas,
+   sans masquer le visage ni le buste. */
 .vac-home .methode-bilan-phone {
   position: absolute;
-  right: -1%;
-  top: 8%;
-  bottom: auto;
+  top: auto;
+  right: 0;
+  bottom: 0;
   z-index: 1;
-  display: block;
-  width: min(41%, 218px);
-  max-height: 76%;
-  height: auto;
-  object-fit: contain;
-  border-radius: 28px;
-  box-shadow: 0 24px 48px rgba(31, 107, 79, 0.23);
+  width: 36%;
 }
 
 .vac-home .methode-engagement {
@@ -2129,7 +2008,7 @@
 
 .vac-home .methode-engagement-title {
   color: var(--green);
-  font-size: clamp(40px, 4.8vw, 66px);
+  font-size: var(--fs-h2);
   letter-spacing: -0.05em;
 }
 
@@ -2144,11 +2023,11 @@
 }
 
 .vac-home .methode-engagement-subtitle {
-  font-size: clamp(23px, 2.25vw, 31px);
+  font-size: var(--fs-h3);
 }
 
 .vac-home .methode-engagement-list {
-  font-size: clamp(16px, 1.55vw, 20px);
+  font-size: var(--fs-body-lg);
   line-height: 1.6;
 }
 
@@ -2160,12 +2039,12 @@
 .vac-home .methode-final-inner {
   max-width: 1200px;
   padding: clamp(45px, 6vw, 82px) 26px;
-  background: var(--terra);
+  background: var(--terra-dark);
   border-radius: 40px;
 }
 
 .vac-home .methode-final-title {
-  font-size: clamp(40px, 4.8vw, 64px);
+  font-size: var(--fs-h2);
   letter-spacing: -0.055em;
 }
 
@@ -2214,13 +2093,6 @@
     margin-inline: auto;
   }
 
-  .vac-home .methode-bilan-phone {
-    right: 0;
-    top: 9%;
-    bottom: auto;
-    width: min(41%, 194px);
-    max-height: 74%;
-  }
 
   .vac-home .methode-engagement-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2268,7 +2140,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .meals-hero-phone,
-  .meals-menu-phone,
   .vac-home .methode-step-img,
   .vac-home .methode-bilan-phone {
     animation: public-phone-bob 6.4s ease-in-out infinite;
@@ -2280,7 +2151,6 @@
     animation-delay: -1.4s;
   }
 
-  .meals-hero-phone--menu,
   .vac-home .methode-step-img-side,
   .vac-home .methode-bilan-phone {
     animation-delay: -3.8s;
@@ -2305,7 +2175,6 @@
 @media (prefers-reduced-motion: reduce) {
   .meals-how-bike,
   .meals-hero-phone,
-  .meals-menu-phone,
   .test-intro-art img,
   .vac-home .methode-step-img,
   .vac-home .methode-bilan-phone,
@@ -2315,3 +2184,183 @@
     will-change: auto;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Échelle typographique et surtitres communs à toutes les pages publiques.
+   Les tailles viennent des variables --fs-* définies dans styles.css.
+   ------------------------------------------------------------------------- */
+.vac-home .vac-h1 {
+  font-size: var(--fs-display);
+}
+
+.vac-home .vac-h2 {
+  font-size: var(--fs-h2);
+}
+
+.vac-home .vac-lead {
+  font-size: var(--fs-lead);
+}
+
+.vac-home :is(.vac-step-title, .vac-service-title, .vac-pourqui-title) {
+  font-size: var(--fs-h3);
+}
+
+.vac-home .vac-step-num {
+  font-size: var(--fs-numeral);
+}
+
+.vac-home :is(.vac-eyebrow, .methode-eyebrow, .about-kicker, .test-intro-kicker) {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Focus visible : vert sur fond clair, blanc sur les fonds verts ou sombres. */
+.vac-home
+  :is(
+    .vac-footer,
+    .vac-cta-card,
+    .methode-hero,
+    .methode-final-inner,
+    .programme-offer--featured,
+    .meal-formula--featured,
+    .meals-commitment,
+    .contact-details-card,
+    .about-purpose,
+    .about-cta-card
+  )
+  :focus-visible {
+  outline-color: var(--white);
+}
+
+/* À propos : le parcours s'affiche sur une colonne, sans photo en doublon. */
+.vac-about-page .about-journey-inner--solo {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+/* Repas : cartes de plats. Sans photo, une vignette illustrée prend la place. */
+.meals-dishes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.meal-dish {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--white);
+  border-radius: var(--public-radius);
+  box-shadow: 0 10px 22px rgba(31, 107, 79, 0.06);
+}
+
+.meal-dish-media {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+.meal-dish:nth-child(even) .meal-dish-media--empty {
+  color: var(--terra-dark);
+  background: var(--terra-soft);
+}
+
+.meal-dish-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.meal-dish-body {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 22px 22px 26px;
+}
+
+.meal-dish-type {
+  justify-self: start;
+  padding: 5px 11px;
+  color: var(--green);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: var(--green-soft);
+  border-radius: 999px;
+}
+
+.meal-dish h3 {
+  margin: 4px 0 0;
+  font-size: var(--fs-h3);
+}
+
+.meal-dish p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-body-lg);
+  line-height: 1.5;
+}
+
+@media (max-width: 960px) {
+  .meals-dishes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .meals-dishes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Photos de plats : haut de la page Repas et carte « Repas sains livrés ». */
+.meals-hero-photo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 76%;
+  margin-left: auto;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--public-radius);
+  box-shadow: 0 30px 58px rgba(79, 64, 51, 0.22);
+}
+
+.vac-home .vac-service-img--photo {
+  padding-top: 0;
+}
+
+.vac-home .vac-service-img--photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+/* Cadre de téléphone dessiné en CSS autour d'un écran recadré
+   (client/static/ecrans/) : pas de coins blancs ni de bas coupé. */
+.device-phone {
+  display: block;
+  max-width: none;
+  height: auto;
+  background: var(--device-frame);
+  border: 8px solid var(--device-frame);
+  border-radius: 38px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 28px 56px rgba(43, 43, 40, 0.24);
+}
+
+@media (max-width: 640px) {
+  .device-phone {
+    border-width: 6px;
+    border-radius: 28px;
+  }
+}
+

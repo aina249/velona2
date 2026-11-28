@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "../../lib/router";
+import { PUBLIC_SOCIALS } from "../../lib/publicContact";
 import { FooterContactDetails } from "./PublicContactDetails";
 
 /** Footer partagé des pages publiques.
@@ -32,6 +33,9 @@ export default function PublicFooter() {
               <Link to="/a-propos" className="vac-footer-link">
                 À propos
               </Link>
+              <Link to="/contact" className="vac-footer-link">
+                FAQ &amp; contact
+              </Link>
             </div>
           </div>
           <div>
@@ -40,29 +44,30 @@ export default function PublicFooter() {
               <FooterContactDetails />
             </p>
           </div>
-          <div>
-            <p className="vac-footer-title">Suivez-nous</p>
-            <p className="vac-footer-desc">
-              Instagram · Facebook · TikTok
-              <br />
-              @velona
-            </p>
-          </div>
+          {PUBLIC_SOCIALS.length > 0 ? (
+            <div>
+              <p className="vac-footer-title">Suivez-nous</p>
+              <div className="vac-footer-links">
+                {PUBLIC_SOCIALS.map((social) => (
+                  <a
+                    key={social.url}
+                    href={social.url}
+                    className="vac-footer-link"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {social.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
         <div className="vac-footer-bottom">
           <p className="vac-footer-legal">
             Conseils en nutrition et hygiène de vie, ne remplace pas un avis
             médical.
           </p>
-          <div className="vac-footer-legal-links">
-            <Link to="/contact" className="vac-footer-link">
-              Confidentialité
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/contact" className="vac-footer-link">
-              Mentions légales
-            </Link>
-          </div>
         </div>
       </div>
     </footer>

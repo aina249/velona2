@@ -1,9 +1,7 @@
 import React from "react";
-import { Link } from "../../lib/router";
 import { ButtonLink } from "../../ui/kit";
-import { whatsappLink } from "../../lib/publicContact";
 import PublicHeader from "./PublicHeader";
-import { FooterContactDetails } from "./PublicContactDetails";
+import PublicFooter from "./PublicFooter";
 import Reveal from "./Reveal";
 
 export default function Methode() {
@@ -32,8 +30,8 @@ export default function Methode() {
           </div>
           <div className="methode-hero-art">
             <img
-              src="/assets/942d99f8b39ecd234f5a51825e0a4df4.jpg"
-              alt="Écran Test de vitalité"
+              src="/assets/5e5d6aa832fba37544447d717c4d883d.jpg"
+              alt="Tableau de bord client de l'application Vélona"
               className="methode-hero-img"
               fetchPriority="high"
               decoding="async"
@@ -67,7 +65,7 @@ export default function Methode() {
               variant="primary"
               className="methode-step-btn"
             >
-              Faire le test
+              Faire mon test de vitalité
             </ButtonLink>
           </div>
           <div className="methode-step-art">
@@ -107,16 +105,13 @@ export default function Methode() {
               <li>Un plan alimentaire avec les produits d'ici.</li>
               <li>Le programme qui vous correspond : 30, 60 ou 90 jours.</li>
             </ul>
-            <a
-              href={whatsappLink(
-                "Bonjour Vélona, je souhaite réserver mon bilan personnalisé."
-              )}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-primary methode-step-btn"
+            <ButtonLink
+              to="/contact"
+              variant="primary"
+              className="methode-step-btn"
             >
-              <span>Réserver mon bilan</span>
-            </a>
+              Réserver mon bilan
+            </ButtonLink>
           </div>
           <div className="methode-step-art methode-step-art--bilan">
             <div className="methode-bilan-visual">
@@ -130,9 +125,11 @@ export default function Methode() {
                 />
               </div>
               <img
-                src="/assets/e1683b31616d5b21b789bfb8336e6a18.jpg"
+                src="/ecrans/reserver-bilan.jpg"
                 alt="Écran de réservation du bilan"
-                className="methode-bilan-phone"
+                className="methode-bilan-phone device-phone"
+                width="286"
+                height="754"
                 loading="lazy"
                 decoding="async"
               />
@@ -264,64 +261,7 @@ export default function Methode() {
         </div>
       </Reveal>
 
-      <footer className="vac-footer">
-        <div className="vac-container">
-          <div className="vac-footer-grid">
-            <div>
-              <p className="vac-footer-brand">Vélona</p>
-              <p className="vac-footer-desc">
-                Nutrition & hygiène de vie, à Antananarivo.
-              </p>
-            </div>
-            <div>
-              <p className="vac-footer-title">Le site</p>
-              <div className="vac-footer-links">
-                <Link to="/" className="vac-footer-link">
-                  Accueil
-                </Link>
-                <Link to="/programmes" className="vac-footer-link">
-                  Programmes
-                </Link>
-                <Link to="/repas" className="vac-footer-link">
-                  Repas livrés
-                </Link>
-                <Link to="/a-propos" className="vac-footer-link">
-                  À propos
-                </Link>
-              </div>
-            </div>
-            <div>
-              <p className="vac-footer-title">Contact</p>
-              <p className="vac-footer-desc">
-                <FooterContactDetails />
-              </p>
-            </div>
-            <div>
-              <p className="vac-footer-title">Suivez-nous</p>
-              <p className="vac-footer-desc">
-                Instagram · Facebook · TikTok
-                <br />
-                @velona
-              </p>
-            </div>
-          </div>
-          <div className="vac-footer-bottom">
-            <p className="vac-footer-legal">
-              Conseils en nutrition et hygiène de vie, ne remplace pas un avis
-              médical.
-            </p>
-            <div className="vac-footer-legal-links">
-              <Link to="/contact" className="vac-footer-link">
-                Confidentialité
-              </Link>
-              <span style={{ color: "#B8B3A9", margin: "0 6px" }}>·</span>
-              <Link to="/contact" className="vac-footer-link">
-                Mentions légales
-              </Link>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

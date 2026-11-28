@@ -6,6 +6,13 @@ export const PUBLIC_CONTACT = {
   deliveryArea: "Antananarivo centre",
 };
 
+/** Réseaux sociaux affichés dans le pied de page.
+ * Ajoutez uniquement des comptes réels, par exemple :
+ * { label: "Instagram", url: "https://www.instagram.com/<compte>" }.
+ * Tant que la liste est vide, la colonne « Suivez-nous » n'est pas affichée.
+ */
+export const PUBLIC_SOCIALS = [];
+
 export const PRACTICAL_INFORMATION = {
   consultation: "Bilan nutritionnel de 60 min, au cabinet ou en visio.",
   schedule: "Lundi–vendredi : 9h–12h et 14h–17h · samedi : 9h–12h.",

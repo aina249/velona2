@@ -1,10 +1,8 @@
 import React from "react";
-import { Link } from "../../lib/router";
 import { ButtonLink } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
-import { whatsappLink } from "../../lib/publicContact";
 import PublicHeader from "./PublicHeader";
-import { FooterContactDetails } from "./PublicContactDetails";
+import PublicFooter from "./PublicFooter";
 import MotionCarousel from "./MotionCarousel";
 
 export default function Home() {
@@ -29,17 +27,12 @@ export default function Home() {
           <div className="vac-cta">
             <ButtonLink to="/test" variant="primary" className="vac-btn-pulse">
               <Icon name="heart" size={20} />
-              Faire mon test de vitalité · 3 min
+              Faire mon test de vitalité
             </ButtonLink>
-            <a
-              className="btn btn-o"
-              href={whatsappLink("Bonjour Vélona, je souhaite réserver un bilan nutritionnel.")}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <ButtonLink to="/contact" variant="outline">
               <Icon name="calendar" size={20} />
               Réserver mon bilan
-            </a>
+            </ButtonLink>
           </div>
           <div className="vac-stats">
             <div>
@@ -196,10 +189,12 @@ export default function Home() {
               </div>
             </a>
             <a href="/repas" className="vac-service-card fade-up">
-              <div className="vac-service-img">
+              <div className="vac-service-img vac-service-img--photo">
                 <img
-                  src="/assets/ebbe43bc23c1796148e2df2b5464cdb5.jpg"
-                  alt="Écran de choix de la formule repas"
+                  src="/plats/poulet-coco.jpg"
+                  alt="Poulet au lait de coco servi avec du riz blanc"
+                  width="1200"
+                  height="900"
                   loading="lazy"
                   decoding="async"
                 />
@@ -320,60 +315,6 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="vac-parcours">
-        <div className="vac-container">
-          <div className="vac-section-head vac-text-center">
-            <p className="vac-eyebrow">Parcours illustratifs</p>
-            <h2 className="vac-h2">Un accompagnement qui part de votre quotidien</h2>
-            <p className="vac-parcours-note">
-              Illustrations fictives inspirées des objectifs fréquents. Chaque
-              accompagnement est personnalisé et les résultats varient selon
-              chaque personne.
-            </p>
-          </div>
-          <div className="vac-parcours-grid">
-            <article className="vac-parcours-card fade-up">
-              <Icon name="bolt" size={30} />
-              <h3>Retrouver de l’énergie</h3>
-              <p>
-                Faire le point sur le rythme des repas, le sommeil et les
-                habitudes qui comptent le plus au quotidien.
-              </p>
-              <span>Le bilan, puis un suivi simple chaque semaine.</span>
-            </article>
-            <article className="vac-parcours-card fade-up">
-              <Icon name="menu" size={30} />
-              <h3>Mieux organiser ses repas</h3>
-              <p>
-                Construire des repas adaptés à votre rythme, avec des idées de
-                menus et une livraison possible.
-              </p>
-              <span>Un cadre souple, pensé pour durer.</span>
-            </article>
-            <article className="vac-parcours-card fade-up">
-              <Icon name="heart" size={30} />
-              <h3>Préparer un objectif santé</h3>
-              <p>
-                Poser un objectif réaliste avec Annick et avancer pas à pas,
-                au cabinet ou en visio.
-              </p>
-              <span>Des décisions éclairées, sans régime extrême.</span>
-            </article>
-          </div>
-          <div className="vac-parcours-cta">
-            <a
-              className="btn btn-p"
-              href={whatsappLink("Bonjour Vélona, je souhaite échanger sur mon objectif nutritionnel.")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Icon name="message" size={19} />
-              Parler de mon objectif
-            </a>
-          </div>
-        </div>
-      </section>
-
       <section className="vac-nutritionniste">
         <div className="vac-container">
           <div className="vac-nutritionniste-row">
@@ -419,14 +360,9 @@ export default function Home() {
                 un accompagnement humain chaque semaine.
               </p>
               <div className="vac-nutritionniste-cta">
-                <a
-                  className="btn btn-p"
-                  href={whatsappLink("Bonjour Vélona, je souhaite réserver un bilan avec Annick.")}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Réserver mon bilan avec Annick
-                </a>
+                <ButtonLink to="/contact" variant="primary">
+                  Réserver mon bilan
+                </ButtonLink>
                 <ButtonLink to="/a-propos" variant="outline">
                   Découvrir son approche
                 </ButtonLink>
@@ -456,64 +392,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="vac-footer">
-        <div className="vac-container">
-          <div className="vac-footer-grid">
-            <div>
-              <p className="vac-footer-brand">Vélona</p>
-              <p className="vac-footer-desc">
-                Nutrition & hygiène de vie, à Antananarivo.
-              </p>
-            </div>
-            <div>
-              <p className="vac-footer-title">Le site</p>
-              <div className="vac-footer-links">
-                <Link to="/methode" className="vac-footer-link">
-                  Notre méthode
-                </Link>
-                <Link to="/programmes" className="vac-footer-link">
-                  Programmes
-                </Link>
-                <Link to="/repas" className="vac-footer-link">
-                  Repas livrés
-                </Link>
-                <Link to="/a-propos" className="vac-footer-link">
-                  À propos
-                </Link>
-              </div>
-            </div>
-            <div>
-              <p className="vac-footer-title">Contact</p>
-              <p className="vac-footer-desc">
-                <FooterContactDetails />
-              </p>
-            </div>
-            <div>
-              <p className="vac-footer-title">Suivez-nous</p>
-              <p className="vac-footer-desc">
-                Instagram · Facebook · TikTok
-                <br />
-                @velona
-              </p>
-            </div>
-          </div>
-          <div className="vac-footer-bottom">
-            <p className="vac-footer-legal">
-              Conseils en nutrition et hygiène de vie, ne remplace pas un avis
-              médical.
-            </p>
-            <div className="vac-footer-legal-links">
-              <Link to="/contact" className="vac-footer-link">
-                Confidentialité
-              </Link>
-              <span style={{ color: "var(--muted)", margin: "0 6px" }}>·</span>
-              <Link to="/contact" className="vac-footer-link">
-                Mentions légales
-              </Link>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

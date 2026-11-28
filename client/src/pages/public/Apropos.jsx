@@ -1,7 +1,7 @@
 import React from "react";
-import { Link } from "../../lib/router";
+import { ButtonLink } from "../../ui/kit";
 import PublicHeader from "./PublicHeader";
-import { FooterContactDetails } from "./PublicContactDetails";
+import PublicFooter from "./PublicFooter";
 import { whatsappLink } from "../../lib/publicContact";
 import "./Apropos.css";
 
@@ -42,6 +42,10 @@ const PILLARS = [
   },
 ];
 
+/** Étapes du parcours d'Annick. Une étape dont l'année ou le titre est encore
+ * entre crochets n'est pas affichée : remplacez les crochets par les vraies
+ * informations (validées par Annick) pour la publier.
+ */
 const JOURNEY = [
   {
     year: "[Année]",
@@ -60,6 +64,11 @@ const JOURNEY = [
       "Un accompagnement nutritionnel pensé pour le quotidien et les produits d'ici.",
   },
 ];
+
+const isPlaceholder = (text) => /\[[^\]]*\]/.test(text);
+const PUBLISHED_JOURNEY = JOURNEY.filter(
+  (item) => !isPlaceholder(item.year) && !isPlaceholder(item.title)
+);
 
 export default function Apropos() {
   return (
@@ -81,7 +90,6 @@ export default function Apropos() {
                 c&apos;est de vous montrer comment, et de rester à vos côtés jusqu&apos;au
                 résultat. »
               </blockquote>
-              <p className="about-quote-note">Citation à valider avec Annick</p>
               <a
                 className="btn btn-primary"
                 href={whatsappLink(
@@ -142,25 +150,12 @@ export default function Apropos() {
         </section>
 
         <section className="about-journey">
-          <div className="vac-container about-journey-inner">
-            <div className="about-journey-image fade-up">
-              <div aria-hidden="true" />
-              <img
-                src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg"
-                alt="Annick Tchuidjang au cabinet Vélona"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
+          <div className="vac-container about-journey-inner about-journey-inner--solo">
             <div className="about-timeline">
               <p className="about-kicker">Son histoire</p>
               <h2 className="vac-h2">Parcours</h2>
-              <p className="about-timeline-intro">
-                Les détails de formation et d&apos;expérience seront publiés après
-                validation par Annick.
-              </p>
               <ol>
-                {JOURNEY.map((item) => (
+                {PUBLISHED_JOURNEY.map((item) => (
                   <li className="about-timeline-item" key={item.title}>
                     <p className="about-timeline-year">{item.year}</p>
                     <div className="about-timeline-copy">
@@ -183,79 +178,15 @@ export default function Apropos() {
                 Faites le point sur votre objectif et choisissez le prochain
                 pas qui vous convient.
               </p>
-              <a
-                className="btn btn-white"
-                href={whatsappLink(
-                  "Bonjour Vélona, je souhaite réserver mon bilan avec Annick."
-                )}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <ButtonLink to="/contact" variant="white">
                 Réserver mon bilan
-              </a>
+              </ButtonLink>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="vac-footer">
-        <div className="vac-container">
-          <div className="vac-footer-grid">
-            <div>
-              <p className="vac-footer-brand">Vélona</p>
-              <p className="vac-footer-desc">
-                Nutrition & hygiène de vie, à Antananarivo.
-              </p>
-            </div>
-            <div>
-              <p className="vac-footer-title">Le site</p>
-              <div className="vac-footer-links">
-                <Link to="/methode" className="vac-footer-link">
-                  Notre méthode
-                </Link>
-                <Link to="/programmes" className="vac-footer-link">
-                  Programmes
-                </Link>
-                <Link to="/repas" className="vac-footer-link">
-                  Repas livrés
-                </Link>
-                <Link to="/a-propos" className="vac-footer-link">
-                  À propos
-                </Link>
-              </div>
-            </div>
-            <div>
-              <p className="vac-footer-title">Contact</p>
-              <p className="vac-footer-desc">
-                <FooterContactDetails />
-              </p>
-            </div>
-            <div>
-              <p className="vac-footer-title">Suivez-nous</p>
-              <p className="vac-footer-desc">
-                Instagram · Facebook · TikTok
-                <br />
-                @velona
-              </p>
-            </div>
-          </div>
-          <div className="vac-footer-bottom">
-            <p className="vac-footer-legal">
-              Conseils en nutrition et hygiène de vie, ne remplace pas un avis
-              médical.
-            </p>
-            <div className="vac-footer-legal-links">
-              <Link to="/contact" className="vac-footer-link">
-                Confidentialité
-              </Link>
-              <span style={{ color: "#B8B3A9", margin: "0 6px" }}>·</span>
-              <Link to="/contact" className="vac-footer-link">
-                Mentions légales
-              </Link>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

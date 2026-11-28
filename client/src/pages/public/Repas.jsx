@@ -24,11 +24,34 @@ const FORMULES = [
   },
 ];
 
+/** Exemples de plats. Les photos sont dans client/static/plats/ (recadrées
+ * en 4:3). Sans `photo`, la carte affiche une vignette illustrée.
+ */
 const MENUS = [
-  ["Romazava traditionnel", "Bœuf maigre, brèdes, tomates, gingembre", "Déjeuner"],
-  ["Poisson grillé sauce citron", "Riz complet, achards de légumes", "Dîner"],
-  ["Salade de fruits locaux", "Mangue, ananas, banane, fruit de la passion", "Petit-déjeuner"],
-  ["Brèdes sautées", "Brèdes mafana, ail, oignon", "Accompagnement"],
+  {
+    title: "Poulet au lait de coco",
+    description: "Poulet mijoté au lait de coco, poivron, coriandre, riz blanc",
+    type: "Déjeuner",
+    photo: "/plats/poulet-coco.jpg",
+  },
+  {
+    title: "Poisson en sauce tomate",
+    description: "Poisson mijoté à la tomate, ail et herbes fraîches",
+    type: "Dîner",
+    photo: "/plats/poisson-sauce-tomate.jpg",
+  },
+  {
+    title: "Haricots aux brèdes et poulet grillé",
+    description: "Haricots rouges, brèdes, riz blanc, cuisse de poulet grillée",
+    type: "Déjeuner",
+    photo: "/plats/haricots-bredes-poulet.jpg",
+  },
+  {
+    title: "Viande grillée et manioc",
+    description: "Viande grillée aux oignons rouges, manioc cuit à la vapeur",
+    type: "Dîner",
+    photo: "/plats/viande-grillee-manioc.jpg",
+  },
 ];
 
 export default function Repas() {
@@ -55,27 +78,25 @@ export default function Repas() {
                 >
                   Choisir ma formule
                 </a>
-                <ButtonLink to="/test" variant="outline">Faire d&apos;abord le test</ButtonLink>
+                <ButtonLink to="/test" variant="outline">Faire mon test de vitalité</ButtonLink>
               </div>
             </div>
-            <div className="meals-hero-art" aria-label="Aperçu de l'application Vélona">
+            <div className="meals-hero-art">
               <img
-                src="/assets/e0ef5960ad04c4b8d8720d585ca27240.png"
-                alt=""
-                aria-hidden="true"
-                className="meals-hero-mark"
-              />
-              <img
-                src="/assets/ebbe43bc23c1796148e2df2b5464cdb5.jpg"
-                alt="Choix d'une formule repas dans l'application Vélona"
-                className="meals-hero-phone meals-hero-phone--formula"
+                src="/plats/produits-frais.jpg"
+                alt="Légumes frais, riz et plats préparés"
+                className="meals-hero-photo"
+                width="960"
+                height="1200"
                 fetchPriority="high"
                 decoding="async"
               />
               <img
-                src="/assets/b709240e3771d02fe73bfceb4081e83d.jpg"
-                alt="Menus de la semaine dans l'application Vélona"
-                className="meals-hero-phone meals-hero-phone--menu"
+                src="/ecrans/formule-repas.jpg"
+                alt="Choix d'une formule repas dans l'application Vélona"
+                className="meals-hero-phone meals-hero-phone--formula device-phone"
+                width="297"
+                height="754"
                 decoding="async"
               />
             </div>
@@ -138,29 +159,39 @@ export default function Repas() {
         </section>
 
         <section className="meals-menu">
-          <div className="vac-container meals-menu-inner">
-            <div className="meals-menu-copy">
+          <div className="vac-container">
+            <div className="meals-section-heading">
               <p className="vac-eyebrow">Exemples au menu</p>
-              <h2>La cuisine d&apos;ici, en plus léger</h2>
-              <div className="meals-menu-list">
-                {MENUS.map(([title, description, type]) => (
-                  <article key={title} className="fade-up">
-                    <div>
-                      <h3>{title}</h3>
-                      <p>{description}</p>
-                    </div>
-                    <span>{type}</span>
-                  </article>
-                ))}
-              </div>
+              <h2>Des plats maison, généreux et équilibrés</h2>
             </div>
-            <img
-              src="/assets/b709240e3771d02fe73bfceb4081e83d.jpg"
-              alt="Exemple des menus de la semaine"
-              className="meals-menu-phone"
-              loading="lazy"
-              decoding="async"
-            />
+            <div className="meals-dishes">
+              {MENUS.map((dish) => (
+                <article key={dish.title} className="meal-dish fade-up">
+                  <div
+                    className={`meal-dish-media${dish.photo ? "" : " meal-dish-media--empty"}`}
+                    aria-hidden={dish.photo ? undefined : "true"}
+                  >
+                    {dish.photo ? (
+                      <img
+                        src={dish.photo}
+                        alt={dish.title}
+                        width="640"
+                        height="480"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <Icon name="leaf" size={40} />
+                    )}
+                  </div>
+                  <div className="meal-dish-body">
+                    <span className="meal-dish-type">{dish.type}</span>
+                    <h3>{dish.title}</h3>
+                    <p>{dish.description}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -173,7 +204,7 @@ export default function Repas() {
               <article><h3>Allergies respectées</h3><p>Vos allergies et interdits sont notés dans votre dossier.</p></article>
               <article><h3>Étiquettes claires</h3><p>Nom, date, repas et conseils de conservation sur chaque boîte.</p></article>
             </div>
-            <p className="meals-delivery-note">Livraison à Antananarivo centre · Quartiers desservis : à confirmer</p>
+            <p className="meals-delivery-note">Livraison à Antananarivo centre · Quartiers desservis confirmés à la commande</p>
           </div>
         </section>
       </main>
