@@ -5,6 +5,7 @@ const { Router, createHandler } = require('./lib/http');
 const { loadUser } = require('./lib/auth');
 const { migrate } = require('./migrate');
 const { sendMail } = require('./lib/mailer');
+const video = require('./lib/video');
 
 const router = new Router();
 require('./routes/public')(router);
@@ -17,6 +18,7 @@ const handler = createHandler({
   router,
   staticRoot: config.publicDir,
   before: loadUser,
+  frameOrigin: video.videoOrigin(),
   onError: (err, req) => console.error(`[${new Date().toISOString()}] ${req.method} ${req.pathname}`, err),
 });
 
@@ -25,9 +27,9 @@ async function reminders() {
   const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: config.timezone, dateStyle: 'full', timeStyle: 'short' });
   const appts = await db.many(`UPDATE appointments a SET reminder_sent = true FROM users u
     WHERE u.id = a.client_id AND a.status = 'confirme' AND NOT a.reminder_sent AND a.starts_at BETWEEN now() + interval '12 hours' AND now() + interval '30 hours'
-    RETURNING a.starts_at, a.format, u.email, u.first_name`);
+    RETURNING a.id, a.starts_at, a.format, u.email, u.first_name`);
   for (const a of appts) {
-    await sendMail(a.email, 'Rappel : votre rendez-vous Vélona', `Bonjour ${a.first_name},\n\nPetit rappel : rendez-vous le ${fmt.format(new Date(a.starts_at))} (${a.format === 'visio' ? 'en visio' : 'au cabinet'}).\n\nÀ bientôt,\nAnnick`);
+    await sendMail(a.email, 'Rappel : votre rendez-vous Vélona', `Bonjour ${a.first_name},\n\nPetit rappel : rendez-vous le ${fmt.format(new Date(a.starts_at))} (${a.format === 'visio' ? 'en visio' : 'au cabinet'}).\n${a.format === 'visio' ? `Pour rejoindre la visio (ouverte ${video.OPEN_BEFORE_MIN} min avant) : ${video.joinLink(a.id)}\n` : ''}\nÀ bientôt,\nAnnick`);
   }
   const due = await db.many(`UPDATE client_profiles cp SET last_reminder_at = now() FROM users u
     WHERE u.id = cp.user_id AND u.active

@@ -30,7 +30,7 @@ async function test(name, fn) {
   const admin = agent();
   const kitchen = agent();
   const email = `test${Date.now()}@velona.test`;
-  let testId, clientId, invoiceId, slot;
+  let testId, clientId, invoiceId, slot, visioId;
 
   await test('CSRF : requête sans en-tête refusée', async () => {
     const r = await fetch(BASE + '/api/auth/login', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } });
@@ -84,9 +84,18 @@ async function test(name, fn) {
   await test('Créneaux et réservation', async () => {
     const r = await client('GET', '/api/me/appointments'); assert.ok(r.data.slots.length > 0); slot = r.data.slots[0];
     const b = await client('POST', '/api/me/appointments', { starts_at: slot.starts_at, format: 'visio', kind: 'bilan' });
-    assert.strictEqual(b.status, 200, JSON.stringify(b.data));
+    assert.strictEqual(b.status, 200, JSON.stringify(b.data)); visioId = b.data.id;
+    assert.strictEqual(b.data.video_room, null, 'salle créée seulement à la première ouverture');
     const again = await client('POST', '/api/me/appointments', { starts_at: slot.starts_at, format: 'visio' });
     assert.strictEqual(again.status, 409);
+  });
+  await test('Visio : salle fermée avant l’heure, accès réservé au client', async () => {
+    const r = await client('GET', `/api/me/appointments/${visioId}/video`);
+    assert.strictEqual(r.status, 425, JSON.stringify(r.data)); assert.ok(r.data.details.opens_at);
+    const anonR = await anon('GET', `/api/me/appointments/${visioId}/video`); assert.strictEqual(anonR.status, 401);
+    const list = await client('GET', '/api/me/appointments');
+    assert.ok(list.data.appointments.every((a) => !('video_url' in a)), 'pas d’adresse de salle dans la liste');
+    const h = await fetch(BASE + '/api/health'); assert.match(h.headers.get('content-security-policy'), /frame-src /);
   });
   await test('Abonnement repas', async () => {
     const r = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry' });
@@ -105,6 +114,11 @@ async function test(name, fn) {
     assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.ok(r.data.kpis.active_clients >= 5); assert.strictEqual(r.data.revenue.length, 6);
     assert.ok(r.data.alerts.some((a) => a.type === 'silence'), 'alerte silence attendue');
     assert.ok(r.data.alerts.some((a) => a.type === 'glycemie'), 'alerte glycémie attendue');
+  });
+  await test('Visio côté cockpit : même fenêtre d’ouverture, rendez-vous inconnu refusé', async () => {
+    const r = await admin('GET', `/api/admin/appointments/${visioId}/video`); assert.strictEqual(r.status, 425, JSON.stringify(r.data));
+    const none = await admin('GET', '/api/admin/appointments/999999/video'); assert.strictEqual(none.status, 404);
+    const otherClient = await anon('GET', `/api/admin/appointments/${visioId}/video`); assert.strictEqual(otherClient.status, 401);
   });
   await test('Liste et dossier client', async () => {
     const l = await admin('GET', '/api/admin/clients?q=' + encodeURIComponent(email)); assert.strictEqual(l.data.clients.length, 1);

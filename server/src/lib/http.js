@@ -41,14 +41,20 @@ function parseCookies(header) {
   return out;
 }
 
-function securityHeaders(res) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'same-origin');
-  res.setHeader('Permissions-Policy', 'camera=(self), geolocation=()');
-  res.setHeader('Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-    "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+// frameOrigin : seule origine externe autorisée en iframe (salles de visio Daily), avec caméra et micro délégués.
+function buildSecurityHeaders(frameOrigin) {
+  const f = frameOrigin && /^https:\/\/[a-z0-9.-]+$/.test(frameOrigin) ? frameOrigin : null;
+  const allow = f ? `(self "${f}")` : '(self)';
+  return {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+    'Permissions-Policy': `camera=${allow}, microphone=${allow}, display-capture=${allow}, fullscreen=${allow}, autoplay=${allow}, geolocation=()`,
+    'Content-Security-Policy':
+      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; " +
+      `frame-src ${f || "'none'"}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`,
+  };
 }
 
 class Router {
@@ -124,9 +130,10 @@ function serveStatic(req, res, root, pathname) {
   return true;
 }
 
-function createHandler({ router, staticRoot, bodyLimit = 6 * 1024 * 1024, onError, before }) {
+function createHandler({ router, staticRoot, bodyLimit = 6 * 1024 * 1024, onError, before, frameOrigin }) {
+  const headers = buildSecurityHeaders(frameOrigin);
   return async (req, res) => {
-    securityHeaders(res);
+    for (const [k, val] of Object.entries(headers)) res.setHeader(k, val);
     const url = new URL(req.url, 'http://localhost');
     const pathname = url.pathname;
     req.query = Object.fromEntries(url.searchParams);
@@ -167,4 +174,4 @@ function createHandler({ router, staticRoot, bodyLimit = 6 * 1024 * 1024, onErro
   };
 }
 
-module.exports = { Router, HttpError, createHandler, send, parseCookies };
+module.exports = { Router, HttpError, createHandler, send, parseCookies, buildSecurityHeaders };

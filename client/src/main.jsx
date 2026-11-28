@@ -24,6 +24,7 @@ import Menus, { Repas } from "./pages/client/Menus";
 import Rdv from "./pages/client/Rdv";
 import Profil, { Fiche, Factures } from "./pages/client/Profil";
 import Chat from "./pages/shared/Chat";
+import Visio from "./pages/shared/Visio";
 import "./styles.css";
 import "./styles/public-polish.css";
 
@@ -52,6 +53,12 @@ function ClientMessages() {
   );
 }
 
+function ClientVisio() {
+  const { path } = useRoute();
+  const params = matchPath("/app/visio/:id", path) || {};
+  return <Visio id={params.id} />;
+}
+
 const CLIENT_ROUTES = [
   ["/app", HomeClient],
   ["/app/suivi", Suivi],
@@ -59,6 +66,7 @@ const CLIENT_ROUTES = [
   ["/app/menus", Menus],
   ["/app/repas", Repas],
   ["/app/rdv", Rdv],
+  ["/app/visio/:id", ClientVisio],
   ["/app/messages", ClientMessages],
   ["/app/profil", Profil],
   ["/app/fiche", Fiche],

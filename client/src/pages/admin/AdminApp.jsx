@@ -10,9 +10,12 @@ import { Checkins, Conversations, Leads } from './Inbox';
 import Meals from './Meals';
 import Invoices from './Invoices';
 import Settings from './Settings';
+import Visio from '../shared/Visio';
+
+const AdminVisio = ({ params }) => <Visio id={params.id} admin />;
 
 const ROUTES = [
-  ['/cockpit', Dashboard], ['/cockpit/clients', Clients], ['/cockpit/clients/:id', Dossier], ['/cockpit/agenda', Agenda],
+  ['/cockpit', Dashboard], ['/cockpit/clients', Clients], ['/cockpit/clients/:id', Dossier], ['/cockpit/agenda', Agenda], ['/cockpit/visio/:id', AdminVisio],
   ['/cockpit/checkins', Checkins], ['/cockpit/messages', Conversations], ['/cockpit/menus', Meals], ['/cockpit/factures', Invoices],
   ['/cockpit/prospects', Leads], ['/cockpit/parametres', Settings],
 ];

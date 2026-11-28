@@ -5,6 +5,7 @@ const { requireAuth } = require('../lib/auth');
 const { getSettings, savePhoto, FORMULAS } = require('../lib/domain');
 const { availableSlots } = require('./public');
 const { notify } = require('../lib/mailer');
+const video = require('../lib/video');
 
 const client = requireAuth('client');
 
@@ -161,7 +162,8 @@ module.exports = (r) => {
 
   // ---------- Rendez-vous ----------
   r.get('/api/me/appointments', client, async (req) => ({
-    appointments: await db.many('SELECT * FROM appointments WHERE client_id = $1 ORDER BY starts_at DESC LIMIT 50', [req.user.id]),
+    appointments: await db.many(`SELECT id, client_id, starts_at, duration_min, format, kind, status, client_note, created_at
+      FROM appointments WHERE client_id = $1 ORDER BY starts_at DESC LIMIT 50`, [req.user.id]),
     slots: await availableSlots(),
   }));
 
@@ -183,7 +185,7 @@ module.exports = (r) => {
       throw e;
     }
     const when = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Indian/Antananarivo', dateStyle: 'full', timeStyle: 'short' }).format(new Date(appt.starts_at));
-    notify(req.user.email, 'Votre rendez-vous Vélona est confirmé', `Bonjour ${req.user.first_name},\n\nVotre ${kind === 'bilan' ? 'bilan nutritionnel' : 'consultation de suivi'} est confirmé le ${when} (${format === 'visio' ? 'en visio' : 'au cabinet'}).\n${format === 'cabinet' && s.cabinet.address ? 'Adresse : ' + s.cabinet.address + '\n' : ''}\nÀ bientôt,\nAnnick`);
+    notify(req.user.email, 'Votre rendez-vous Vélona est confirmé', `Bonjour ${req.user.first_name},\n\nVotre ${kind === 'bilan' ? 'bilan nutritionnel' : 'consultation de suivi'} est confirmé le ${when} (${format === 'visio' ? 'en visio' : 'au cabinet'}).\n${format === 'cabinet' && s.cabinet.address ? 'Adresse : ' + s.cabinet.address + '\n' : ''}${format === 'visio' ? `Le jour J, rejoignez la visio depuis votre espace (ouverte ${video.OPEN_BEFORE_MIN} min avant) : ${video.joinLink(appt.id)}\n` : ''}\nÀ bientôt,\nAnnick`);
     const admins = await db.many(`SELECT email FROM users WHERE role = 'admin' AND active`);
     for (const a of admins) notify(a.email, 'Nouveau rendez-vous', `${req.user.first_name} ${req.user.last_name} a réservé un ${kind} le ${when} (${format}).`);
     return appt;
@@ -195,7 +197,15 @@ module.exports = (r) => {
     if (a.status !== 'confirme') throw new HttpError(400, 'Ce rendez-vous ne peut plus être annulé');
     if (new Date(a.starts_at).getTime() - Date.now() < 12 * 3600000) throw new HttpError(400, 'Annulation possible jusqu\'à 12 h avant. Écrivez à Annick via la messagerie.');
     await db.query(`UPDATE appointments SET status = 'annule' WHERE id = $1`, [a.id]);
+    video.deleteRoom(a.video_room);
     return { ok: true };
+  });
+
+  // Entrée dans la salle de visio du rendez-vous (jeton nominatif, valable pendant le créneau)
+  r.get('/api/me/appointments/:id/video', client, async (req) => {
+    const a = await db.one('SELECT * FROM appointments WHERE id = $1 AND client_id = $2', [v.id(req.params.id), req.user.id]);
+    const join = await video.joinAppointment(a, req.user);
+    return { ...join, appointment: { id: a.id, starts_at: a.starts_at, duration_min: a.duration_min, kind: a.kind } };
   });
 
   // ---------- Messagerie ----------

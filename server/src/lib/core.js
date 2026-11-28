@@ -39,6 +39,11 @@ const config = {
       graphVersion: process.env.FACEBOOK_GRAPH_VERSION || 'v27.0',
     },
   },
+  daily: {
+    apiKey: process.env.DAILY_API_KEY || '',
+    // Sous-domaine Daily du compte : "velona" pour https://velona.daily.co
+    domain: /^[a-z0-9-]{1,63}$/.test(process.env.DAILY_DOMAIN || '') ? process.env.DAILY_DOMAIN : '',
+  },
 };
 
 // ---------- Base de données ----------

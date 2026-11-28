@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { post } from '../../lib/api';
 import { useRoute } from '../../lib/router';
 import { useLoad, fmtDateTime, fmtDate, APPT_STATUS } from '../../lib/util';
-import { Async, Button, Card, Empty, Field, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice } from '../../ui/kit';
+import { Async, Button, ButtonLink, Card, Empty, Field, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 
 export default function Rdv() {
@@ -32,7 +32,7 @@ export default function Rdv() {
                 <Card className="success-card fade-up">
                   <span className="success-icon"><Icon name="check" size={30} /></span>
                   <h2>Rendez-vous confirmé</h2>
-                  <p>{fmtDateTime(booked.starts_at)} · {booked.format === 'visio' ? 'en visio (le lien vous sera envoyé)' : 'au cabinet'}</p>
+                  <p>{fmtDateTime(booked.starts_at)} · {booked.format === 'visio' ? 'en visio, directement depuis votre espace Vélona' : 'au cabinet'}</p>
                   <p className="muted small">Un e-mail de confirmation vous a été envoyé.</p>
                   <Button variant="secondary" onClick={() => setBooked(null)}>Fermer</Button>
                 </Card>
@@ -44,7 +44,8 @@ export default function Rdv() {
                     {upcoming.map((a) => (
                       <li key={a.id} className="list-row">
                         <span className="list-icon"><Icon name={a.format === 'visio' ? 'video' : 'pin'} size={18} /></span>
-                        <div className="grow"><strong>{fmtDateTime(a.starts_at)}</strong><p className="muted small">{a.kind === 'bilan' ? 'Bilan nutritionnel' : 'Consultation de suivi'} · {a.format === 'visio' ? 'visio' : 'cabinet'}</p></div>
+                        <div className="grow"><strong>{fmtDateTime(a.starts_at)}</strong><p className="muted small">{a.kind === 'bilan' ? 'Bilan nutritionnel' : 'Consultation de suivi'} · {a.format === 'visio' ? 'visio (salle ouverte 15 min avant)' : 'cabinet'}</p></div>
+                        {a.format === 'visio' ? <ButtonLink to={`/app/visio/${a.id}`} size="sm" icon="video">Rejoindre</ButtonLink> : null}
                         <Button variant="ghost" size="sm" loading={cancel.busy} onClick={() => { if (confirm('Annuler ce rendez-vous ?')) cancel.run(a.id); }}>Annuler</Button>
                       </li>
                     ))}

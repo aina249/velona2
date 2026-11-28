@@ -1675,6 +1675,37 @@ textarea.input {
 .page-chat {
   gap: 0;
 }
+/* Salle de visio intégrée */
+.visio-frame {
+  position: relative;
+  width: 100%;
+  height: min(72vh, 720px);
+  min-height: 420px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #111;
+  border: 1px solid var(--line);
+}
+.visio-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.visio-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 640px) {
+  .visio-frame {
+    height: calc(100dvh - 230px);
+    min-height: 360px;
+    border-radius: 12px;
+  }
+}
 .chat-head {
   display: flex;
   gap: 12px;

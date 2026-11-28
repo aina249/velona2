@@ -5,6 +5,7 @@ const { requireAuth } = require('../lib/auth');
 const { getSettings, saveSettings, computeAlerts, createInvoice, savePhoto, FORMULAS, SLOT_LABELS } = require('../lib/domain');
 const { cleanProfile, updateProfile, progress, menuWithMeals } = require('./client');
 const { notify } = require('../lib/mailer');
+const video = require('../lib/video');
 const { localToUtc } = require('./public');
 const { config } = require('../lib/core');
 
@@ -350,7 +351,16 @@ module.exports = (r) => {
     const st = v.oneOf(req.body.status, 'statut', ['confirme', 'termine', 'annule', 'absent'], { required: true });
     const row = await db.one('UPDATE appointments SET status = $1 WHERE id = $2 RETURNING *', [st, v.id(req.params.id)]);
     if (!row) throw new HttpError(404, 'Rendez-vous introuvable');
+    if (st === 'annule') video.deleteRoom(row.video_room);
     return row;
+  });
+  // Annick entre dans la salle en tant qu'hôte (peut exclure un participant, couper un micro…)
+  r.get('/api/admin/appointments/:id/video', admin, async (req) => {
+    const a = await db.one(`SELECT a.*, u.first_name AS client_first_name, u.last_name AS client_last_name
+      FROM appointments a JOIN users u ON u.id = a.client_id WHERE a.id = $1`, [v.id(req.params.id)]);
+    const join = await video.joinAppointment(a, req.user, { owner: true });
+    return { ...join, appointment: { id: a.id, starts_at: a.starts_at, duration_min: a.duration_min, kind: a.kind,
+      client_id: a.client_id, client_name: `${a.client_first_name} ${a.client_last_name}` } };
   });
   r.get('/api/admin/availability', admin, async () => ({ availability: await db.many('SELECT * FROM availability ORDER BY weekday, start_time') }));
   r.put('/api/admin/availability', admin, async (req) => {

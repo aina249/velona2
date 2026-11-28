@@ -42,6 +42,7 @@ export default function Agenda() {
                         <StatusBadge map={APPT_STATUS} value={a.status} />
                         {a.status === 'confirme' ? (
                           <div className="row-actions">
+                            {a.format === 'visio' ? <Button size="sm" icon="video" onClick={() => navigate(`/cockpit/visio/${a.id}`)}>Visio</Button> : null}
                             <Button size="sm" variant="secondary" onClick={() => navigate(`/cockpit/clients/${a.client_id}?tab=consultations`)}>Consultation</Button>
                             <Button size="sm" variant="ghost" onClick={() => setStatus.run(a.id, 'termine')}>Terminé</Button>
                             <Button size="sm" variant="ghost" onClick={() => setStatus.run(a.id, 'absent')}>Absent</Button>

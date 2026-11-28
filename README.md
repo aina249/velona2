@@ -135,6 +135,32 @@ Le flux ne conserve aucun jeton des fournisseurs. Il ouvre une session Vélona
 uniquement pour un compte client déjà créé avec la même adresse e-mail, afin de
 préserver le recueil de consentement effectué à l'inscription.
 
+### Visio intégrée (Daily)
+
+Les rendez-vous « en visio » se déroulent dans Vélona (`/app/visio/:id` pour le
+client, bouton **Visio** dans l'Agenda pour Annick), grâce à
+[Daily](https://www.daily.co/) affiché dans une iframe. L'offre gratuite
+(10 000 minutes-participant par mois, soit environ 80 consultations d'une heure)
+suffit au lancement.
+
+1. Créez un compte sur [dashboard.daily.co](https://dashboard.daily.co/) et
+   notez le sous-domaine choisi (`velona` pour `https://velona.daily.co`).
+2. Copiez la clé API (Developers → API keys) puis renseignez dans `server/.env` :
+
+   ```text
+   DAILY_API_KEY=…
+   DAILY_DOMAIN=velona
+   ```
+
+3. Redémarrez le serveur.
+
+Fonctionnement : une salle **privée** est créée à la première ouverture du
+rendez-vous ; chaque participant reçoit un jeton nominatif (Annick entre en tant
+qu'hôte). La salle ouvre 15 minutes avant le créneau et se ferme 30 minutes après
+la fin prévue ; elle est supprimée si le rendez-vous est annulé. Aucun
+enregistrement n'est fait. La clé API reste sur le serveur. Sans ces variables,
+la page visio affiche « La visio n'est pas encore configurée ».
+
 ---
 
 ## 3. Sauvegardes (à mettre en place dès le premier client)
@@ -188,7 +214,8 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ```bash
 cd server && npm start &      # sur une base de démonstration
-npm test                      # 30 tests : sécurité, inscription, check-in, rendez-vous, factures, menus, cuisine
+npm test                      # 32 tests : sécurité, inscription, check-in, rendez-vous, visio, factures, menus, cuisine
+npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
 ```
 
 ---
