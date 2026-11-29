@@ -142,6 +142,15 @@ L'espace client, le cockpit et la cuisine ont un mode sombre : « Automatique »
 Paramètres → Cet appareil. Le choix est propre à chaque appareil. Le site
 vitrine et les pages de connexion restent clairs ; l'impression aussi.
 
+### Rendez-vous : report et agenda du téléphone
+
+Le client peut **déplacer** un rendez-vous (nouveau créneau libre, cabinet ou
+visio) et l'**ajouter à l'agenda** de son téléphone (fichier .ics : Google
+Agenda, Calendrier iOS, Outlook ; un report remplace l'événement importé).
+Annick peut déplacer n'importe quel rendez-vous depuis l'Agenda : le client
+reçoit un message, une notification et un e-mail. Après un report, la salle de
+visio est recréée pour le nouvel horaire et les rappels sont réarmés.
+
 ### Messagerie en temps réel
 
 Les messages arrivent instantanément des deux côtés, avec l'indicateur « en
@@ -223,7 +232,7 @@ Copiez aussi ces sauvegardes hors du serveur (autre machine ou stockage chiffré
 
 1. **Paramètres → Tarifs** : saisir les prix en Ariary (bilan, programmes, formules repas).
 2. **Paramètres → Paiement** : numéros MVola / Orange Money / Airtel Money affichés aux clients.
-3. **Paramètres → Livraison & agenda** : jours de livraison, quartiers desservis, durée des créneaux.
+3. **Paramètres → Livraison & agenda** : jours de livraison, quartiers desservis, durée des créneaux, délai pour qu'un client déplace ou annule un rendez-vous (12 h par défaut) et nombre de reports possibles en ligne (2 par défaut).
 4. **Agenda → Mes horaires** : plages de consultation (les clients réservent dedans).
 5. **Repas & menus** : vérifier et compléter les 16 plats de départ (ingrédients **par portion** : ils calculent la liste de courses).
 6. **Paramètres → Équipe** : créer le compte de la personne en cuisine.
@@ -255,7 +264,7 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ```bash
 cd server && npm start &      # sur une base de démonstration
-npm test                      # 39 tests : sécurité, inscription, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous, visio, factures, menus, cuisine
+npm test                      # 40 tests : sécurité, inscription, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous (report, fichier agenda), visio, factures, menus, cuisine
 npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
 npm run test:push             # 5 tests unitaires du push (dont le vecteur officiel RFC 8291)
 ```

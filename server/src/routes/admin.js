@@ -8,6 +8,7 @@ const { notify } = require('../lib/mailer');
 const video = require('../lib/video');
 const { push } = require('../lib/push');
 const messages = require('../lib/messages');
+const appointments = require('../lib/appointments');
 
 // Contenu volontairement général : la notification peut s'afficher sur un écran verrouillé
 const PUSH_MESSAGE = { title: 'Nouveau message d\'Annick', body: 'Touchez pour lire le message dans votre espace Vélona.', url: '/app/messages', tag: 'messages' };
@@ -360,6 +361,26 @@ module.exports = (r) => {
     const row = await db.one('UPDATE appointments SET status = $1 WHERE id = $2 RETURNING *', [st, v.id(req.params.id)]);
     if (!row) throw new HttpError(404, 'Rendez-vous introuvable');
     if (st === 'annule') video.deleteRoom(row.video_room);
+    return row;
+  });
+  // Annick déplace un rendez-vous (n'importe quel horaire) ; le client est prévenu par message, notification et e-mail
+  r.put('/api/admin/appointments/:id/reschedule', admin, async (req) => {
+    const a = await db.one('SELECT a.*, u.email, u.first_name FROM appointments a JOIN users u ON u.id = a.client_id WHERE a.id = $1', [v.id(req.params.id)]);
+    if (!a) throw new HttpError(404, 'Rendez-vous introuvable');
+    if (a.status !== 'confirme') throw new HttpError(400, 'Seul un rendez-vous confirmé peut être déplacé');
+    const date = v.date(req.body.date, 'date', { required: true });
+    const time = v.str(req.body.time, 'heure', { required: true, max: 5 });
+    if (!/^\d{2}:\d{2}$/.test(time)) throw new HttpError(400, 'Heure invalide');
+    const startsAt = localToUtc(date, time, config.timezone);
+    if (startsAt.getTime() < Date.now()) throw new HttpError(400, 'Choisissez un horaire à venir');
+    const format = v.oneOf(req.body.format, 'format', ['cabinet', 'visio']) || a.format;
+    const row = await appointments.reschedule(a, startsAt, format);
+    const before = appointments.fmtWhen(a.starts_at);
+    const when = appointments.fmtWhen(row.starts_at);
+    const text = `Bonjour ${a.first_name}, j'ai déplacé votre rendez-vous du ${before} au ${when} (${format === 'visio' ? 'en visio' : 'au cabinet'}). Si cet horaire ne vous convient pas, répondez-moi ici.`;
+    messages.created(await db.one('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3) RETURNING *', [a.client_id, req.user.id, text]));
+    push(a.client_id, { title: 'Rendez-vous déplacé', body: `Nouvel horaire : ${when}`, url: '/app/rdv', tag: `rdv-${row.id}` });
+    notify(a.email, 'Votre rendez-vous Vélona a été déplacé', `${text}\n\nDétails dans votre espace : ${config.appUrl}/app/rdv\n\nAnnick`);
     return row;
   });
   // Annick entre dans la salle en tant qu'hôte (peut exclure un participant, couper un micro…)

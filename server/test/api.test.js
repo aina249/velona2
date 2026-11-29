@@ -91,6 +91,41 @@ async function test(name, fn) {
     const again = await client('POST', '/api/me/appointments', { starts_at: slot.starts_at, format: 'visio' });
     assert.strictEqual(again.status, 409);
   });
+  await test('Report de rendez-vous : nouvel horaire, ancien créneau libéré, limite de reports', async () => {
+    let list = await client('GET', '/api/me/appointments');
+    const free = list.data.slots;
+    assert.ok(free.length >= 4, 'au moins 4 créneaux libres pour ce test');
+    const b = await client('POST', '/api/me/appointments', { starts_at: free[0].starts_at, format: 'cabinet', kind: 'suivi' });
+    assert.strictEqual(b.status, 200, JSON.stringify(b.data));
+    const id = b.data.id;
+    const max = list.data.rules.max_reschedules;
+    list = await client('GET', '/api/me/appointments');
+    const mine = list.data.appointments.find((a) => a.id === id);
+    assert.strictEqual(mine.can_reschedule, max > 0); assert.strictEqual(mine.reschedules_left, max);
+    const taken = await client('POST', `/api/me/appointments/${id}/reschedule`, { starts_at: slot.starts_at });
+    assert.strictEqual(taken.status, 409, 'créneau déjà pris refusé');
+    const anonR = await anon('POST', `/api/me/appointments/${id}/reschedule`, { starts_at: free[1].starts_at });
+    assert.strictEqual(anonR.status, 401);
+    for (let i = 1; i <= max; i++) {
+      const r = await client('POST', `/api/me/appointments/${id}/reschedule`, { starts_at: free[i].starts_at, format: 'visio' });
+      assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+      assert.strictEqual(new Date(r.data.starts_at).toISOString(), free[i].starts_at); assert.strictEqual(r.data.format, 'visio');
+      assert.strictEqual(r.data.reschedule_count, i); assert.strictEqual(r.data.reminder_sent, false); assert.strictEqual(r.data.video_room, null);
+    }
+    const over = await client('POST', `/api/me/appointments/${id}/reschedule`, { starts_at: free[0].starts_at });
+    assert.strictEqual(over.status, 400, 'au-delà de la limite : écrire à Annick');
+    list = await client('GET', '/api/me/appointments');
+    assert.ok(list.data.slots.some((s) => s.starts_at === free[0].starts_at), 'premier créneau de nouveau libre');
+    // Fichier agenda : bon horaire, numéro de séquence = nombre de reports (remplace l'ancien événement)
+    const ics = await fetch(`${BASE}/api/me/appointments/${id}/calendar.ics`, { headers: { cookie: client.cookie() } });
+    assert.strictEqual(ics.status, 200); assert.match(ics.headers.get('content-type'), /text\/calendar/);
+    const body = await ics.text();
+    assert.ok(body.includes('BEGIN:VEVENT') && body.includes(`SEQUENCE:${max}`) && body.includes('\r\n'));
+    assert.ok(body.includes(`DTSTART:${free[max].starts_at.replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`), 'horaire reporté dans le fichier');
+    assert.ok(body.split('\r\n').every((l) => Buffer.byteLength(l) <= 75), 'lignes de 75 octets au plus');
+    const icsAnon = await fetch(`${BASE}/api/me/appointments/${id}/calendar.ics`); assert.strictEqual(icsAnon.status, 401);
+    const c = await client('POST', `/api/me/appointments/${id}/cancel`); assert.strictEqual(c.status, 200);
+  });
   await test('Visio : salle fermée avant l’heure, accès réservé au client', async () => {
     const r = await client('GET', `/api/me/appointments/${visioId}/video`);
     assert.strictEqual(r.status, 425, JSON.stringify(r.data)); assert.ok(r.data.details.opens_at);

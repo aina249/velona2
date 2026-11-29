@@ -7,6 +7,7 @@ const { availableSlots } = require('./public');
 const { notify } = require('../lib/mailer');
 const { pushRole } = require('../lib/push');
 const messages = require('../lib/messages');
+const appointments = require('../lib/appointments');
 const video = require('../lib/video');
 
 const client = requireAuth('client');
@@ -163,11 +164,16 @@ module.exports = (r) => {
   });
 
   // ---------- Rendez-vous ----------
-  r.get('/api/me/appointments', client, async (req) => ({
-    appointments: await db.many(`SELECT id, client_id, starts_at, duration_min, format, kind, status, client_note, created_at
-      FROM appointments WHERE client_id = $1 ORDER BY starts_at DESC LIMIT 50`, [req.user.id]),
-    slots: await availableSlots(),
-  }));
+  r.get('/api/me/appointments', client, async (req) => {
+    const { agenda } = await getSettings();
+    const rows = await db.many(`SELECT id, client_id, starts_at, duration_min, format, kind, status, client_note, created_at, reschedule_count, rescheduled_from
+      FROM appointments WHERE client_id = $1 ORDER BY starts_at DESC LIMIT 50`, [req.user.id]);
+    return {
+      appointments: rows.map((a) => ({ ...a, ...appointments.policy(a, agenda) })),
+      slots: await availableSlots(),
+      rules: { change_notice_hours: agenda.change_notice_hours ?? 12, max_reschedules: agenda.max_reschedules ?? 2 },
+    };
+  });
 
   r.post('/api/me/appointments', client, async (req) => {
     const b = req.body;
@@ -198,10 +204,50 @@ module.exports = (r) => {
     const a = await db.one('SELECT * FROM appointments WHERE id = $1 AND client_id = $2', [v.id(req.params.id), req.user.id]);
     if (!a) throw new HttpError(404, 'Rendez-vous introuvable');
     if (a.status !== 'confirme') throw new HttpError(400, 'Ce rendez-vous ne peut plus être annulé');
-    if (new Date(a.starts_at).getTime() - Date.now() < 12 * 3600000) throw new HttpError(400, 'Annulation possible jusqu\'à 12 h avant. Écrivez à Annick via la messagerie.');
+    const { agenda } = await getSettings();
+    if (!appointments.policy(a, agenda).can_cancel) throw new HttpError(400, `Annulation possible jusqu'à ${agenda.change_notice_hours ?? 12} h avant. Écrivez à Annick via la messagerie.`);
     await db.query(`UPDATE appointments SET status = 'annule' WHERE id = $1`, [a.id]);
     video.deleteRoom(a.video_room);
     return { ok: true };
+  });
+
+  // Report par le client : un créneau libre, avant le délai, dans la limite du nombre de reports
+  r.post('/api/me/appointments/:id/reschedule', client, async (req) => {
+    const a = await db.one('SELECT * FROM appointments WHERE id = $1 AND client_id = $2', [v.id(req.params.id), req.user.id]);
+    if (!a) throw new HttpError(404, 'Rendez-vous introuvable');
+    const s = await getSettings();
+    const p = appointments.policy(a, s.agenda);
+    if (a.status !== 'confirme') throw new HttpError(400, 'Ce rendez-vous ne peut plus être déplacé');
+    if (!p.can_cancel) throw new HttpError(400, `Report possible jusqu'à ${s.agenda.change_notice_hours ?? 12} h avant. Écrivez à Annick via la messagerie.`);
+    if (!p.can_reschedule) throw new HttpError(400, 'Vous avez déjà déplacé ce rendez-vous. Écrivez à Annick pour trouver un autre horaire.');
+    const startsAt = v.str(req.body.starts_at, 'créneau', { required: true, max: 40 });
+    const slot = (await availableSlots()).find((x) => x.starts_at === new Date(startsAt).toISOString());
+    if (!slot) throw new HttpError(409, 'Ce créneau n\'est plus disponible. Choisissez-en un autre.');
+    const format = v.oneOf(req.body.format, 'format', ['cabinet', 'visio']) || a.format;
+    const row = await appointments.reschedule(a, slot.starts_at, format);
+    const before = appointments.fmtWhen(a.starts_at);
+    const when = appointments.fmtWhen(row.starts_at);
+    const where = format === 'visio'
+      ? `Le jour J, rejoignez la visio depuis votre espace (ouverte ${video.OPEN_BEFORE_MIN} min avant) : ${video.joinLink(row.id)}\n`
+      : (s.cabinet.address ? `Adresse : ${s.cabinet.address}\n` : '');
+    notify(req.user.email, 'Votre rendez-vous Vélona a été déplacé', `Bonjour ${req.user.first_name},\n\nVotre rendez-vous du ${before} est déplacé au ${when} (${format === 'visio' ? 'en visio' : 'au cabinet'}).\n${where}\nÀ bientôt,\nAnnick`);
+    pushRole('admin', { title: 'Rendez-vous déplacé', body: `${req.user.first_name} ${req.user.last_name} · ${when}`, url: '/cockpit/agenda', tag: `rdv-${row.id}` });
+    const admins = await db.many(`SELECT email FROM users WHERE role = 'admin' AND active`);
+    for (const ad of admins) notify(ad.email, 'Rendez-vous déplacé', `${req.user.first_name} ${req.user.last_name} a déplacé son rendez-vous du ${before} au ${when} (${format}).`);
+    return { ...row, ...appointments.policy(row, s.agenda) };
+  });
+
+  // Fichier à ouvrir avec l'agenda du téléphone (Google Agenda, Calendrier iOS, Outlook…)
+  r.get('/api/me/appointments/:id/calendar.ics', client, async (req, res) => {
+    const a = await db.one('SELECT * FROM appointments WHERE id = $1 AND client_id = $2', [v.id(req.params.id), req.user.id]);
+    if (!a) throw new HttpError(404, 'Rendez-vous introuvable');
+    const body = appointments.ics(a, (await getSettings()).cabinet);
+    res.writeHead(200, {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': `attachment; filename="velona-rendez-vous-${a.id}.ics"`,
+      'Cache-Control': 'no-store',
+    });
+    res.end(body);
   });
 
   // Entrée dans la salle de visio du rendez-vous (jeton nominatif, valable pendant le créneau)

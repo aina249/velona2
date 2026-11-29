@@ -66,6 +66,8 @@ export default function Settings() {
                   <div className="grid-3">
                     <Field label="Durée d'un créneau (min)"><Select options={[[30, '30 min'], [45, '45 min'], [60, '60 min'], [90, '90 min']]} value={s.agenda.slot_minutes} onChange={(e) => setS({ ...s, agenda: { ...s.agenda, slot_minutes: parseInt(e.target.value, 10) } })} /></Field>
                     <Field label="Délai minimum de réservation (h)"><Input inputMode="numeric" value={s.agenda.min_notice_hours} onChange={(e) => setS({ ...s, agenda: { ...s.agenda, min_notice_hours: parseInt(e.target.value, 10) || 0 } })} /></Field>
+                    <Field label="Report ou annulation par le client jusqu'à (h avant)"><Input inputMode="numeric" value={s.agenda.change_notice_hours ?? 12} onChange={(e) => setS({ ...s, agenda: { ...s.agenda, change_notice_hours: parseInt(e.target.value, 10) || 0 } })} /></Field>
+                    <Field label="Reports possibles en ligne par rendez-vous"><Select options={[[0, 'Aucun'], [1, '1'], [2, '2'], [3, '3']]} value={s.agenda.max_reschedules ?? 2} onChange={(e) => setS({ ...s, agenda: { ...s.agenda, max_reschedules: parseInt(e.target.value, 10) } })} /></Field>
                     <Field label="Réservation jusqu'à (jours)"><Input inputMode="numeric" value={s.agenda.days_ahead} onChange={(e) => setS({ ...s, agenda: { ...s.agenda, days_ahead: parseInt(e.target.value, 10) || 7 } })} /></Field>
                   </div>
                 </div>

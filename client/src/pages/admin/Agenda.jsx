@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { post, put } from '../../lib/api';
 import { navigate } from '../../lib/router';
-import { useLoad, todayStr, addDays, fmtDay, fmtTime, APPT_STATUS } from '../../lib/util';
+import { useLoad, todayStr, addDays, fmtDay, fmtTime, APPT_STATUS, TZ } from '../../lib/util';
 import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Select, StatusBadge, Tabs, useSubmit } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 
@@ -12,6 +12,7 @@ export default function Agenda() {
   const [from, setFrom] = useState(todayStr());
   const state = useLoad(`/admin/appointments?from=${from}&to=${addDays(from, 13)}`);
   const [creating, setCreating] = useState(false);
+  const [moving, setMoving] = useState(null);
   const setStatus = useSubmit(async (id, status) => { await put(`/admin/appointments/${id}`, { status }); state.reload(); }, { success: 'Rendez-vous mis à jour' });
   return (
     <div className="page">
@@ -38,12 +39,14 @@ export default function Agenda() {
                           <a href={`/cockpit/clients/${a.client_id}`} onClick={(e) => { e.preventDefault(); navigate(`/cockpit/clients/${a.client_id}`); }}><strong>{a.first_name} {a.last_name}</strong></a>
                           <p className="muted small">{a.kind === 'bilan' ? 'Bilan' : 'Suivi'} · {a.format === 'visio' ? 'visio' : 'cabinet'} · {a.phone || a.email}</p>
                           {a.client_note ? <p className="small">« {a.client_note} »</p> : null}
+                          {a.rescheduled_from ? <p className="muted small">Déplacé · initialement {fmtDay(a.rescheduled_from)} à {fmtTime(a.rescheduled_from)}</p> : null}
                         </div>
                         <StatusBadge map={APPT_STATUS} value={a.status} />
                         {a.status === 'confirme' ? (
                           <div className="row-actions">
                             {a.format === 'visio' ? <Button size="sm" icon="video" onClick={() => navigate(`/cockpit/visio/${a.id}`)}>Visio</Button> : null}
                             <Button size="sm" variant="secondary" onClick={() => navigate(`/cockpit/clients/${a.client_id}?tab=consultations`)}>Consultation</Button>
+                            <Button size="sm" variant="ghost" icon="calendar" onClick={() => setMoving(a)}>Déplacer</Button>
                             <Button size="sm" variant="ghost" onClick={() => setStatus.run(a.id, 'termine')}>Terminé</Button>
                             <Button size="sm" variant="ghost" onClick={() => setStatus.run(a.id, 'absent')}>Absent</Button>
                             <Button size="sm" variant="ghost" onClick={() => { if (confirm('Annuler ce rendez-vous ?')) setStatus.run(a.id, 'annule'); }}>Annuler</Button>
@@ -58,8 +61,36 @@ export default function Agenda() {
           </Async>
         </>
       ) : <Availability />}
+      {moving ? <MoveAppointment appt={moving} onClose={() => setMoving(null)} onDone={() => { setMoving(null); state.reload(); }} /> : null}
       {creating ? <NewAppointment onClose={() => setCreating(false)} onDone={() => { setCreating(false); state.reload(); }} /> : null}
     </div>
+  );
+}
+
+// Date et heure locales (Antananarivo) d'un instant, pour pré-remplir le formulaire
+const localParts = (iso) => {
+  const d = new Date(iso);
+  return {
+    date: new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
+    time: new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(d).replace('h', ':'),
+  };
+};
+
+function MoveAppointment({ appt, onClose, onDone }) {
+  const [f, setF] = useState(() => ({ ...localParts(appt.starts_at), format: appt.format }));
+  const { run, busy } = useSubmit(async () => { await put(`/admin/appointments/${appt.id}/reschedule`, f); onDone(); }, { success: 'Rendez-vous déplacé, client prévenu' });
+  return (
+    <Modal title={`Déplacer le rendez-vous de ${appt.first_name}`} onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Retour</Button><Button icon="calendar" loading={busy} onClick={() => run()}>Déplacer</Button></>}>
+      <div className="stack">
+        <p className="muted">Actuellement : <strong>{fmtDay(appt.starts_at)} à {fmtTime(appt.starts_at)}</strong></p>
+        <div className="grid-2">
+          <Field label="Nouvelle date"><Input type="date" min={todayStr()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <Field label="Nouvelle heure"><Input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></Field>
+        </div>
+        <div className="field"><span className="label">Format</span><Pills label="Format" options={[['cabinet', 'Cabinet'], ['visio', 'Visio']]} value={f.format} onChange={(v) => setF({ ...f, format: v || appt.format })} /></div>
+        <p className="muted small">{appt.first_name} recevra un message dans sa messagerie, une notification et un e-mail avec le nouvel horaire.</p>
+      </div>
+    </Modal>
   );
 }
 
