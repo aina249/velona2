@@ -4,9 +4,9 @@
   display: none;
 }
 
-/* La connexion est toujours accessible depuis l'en-tête, y compris sur grand
-   écran : les visiteurs peuvent rejoindre leur espace sans chercher le lien. */
-@media (min-width: 1101px) {
+/* La connexion est toujours accessible depuis l'en-tête (masquée seulement sur
+   téléphone, où elle est dans le menu) : on rejoint son espace sans chercher. */
+@media (min-width: 641px) {
   .vac-public-header .vac-login-link {
     display: inline-flex;
     min-height: 44px;
@@ -35,7 +35,19 @@
     padding-block: 10px;
   }
 
-  .vac-public-header .vac-nav-desktop,
+  .vac-public-header .vac-nav-desktop {
+    display: none;
+  }
+
+  .vac-public-header .vac-header-actions .vac-login-link {
+    min-height: 42px;
+    padding: 0 14px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
   .vac-public-header .vac-header-actions .vac-login-link {
     display: none;
   }

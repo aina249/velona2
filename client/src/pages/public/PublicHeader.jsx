@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { Link } from "../../lib/router";
 import { ButtonLink } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
-import { useAuth } from "../../lib/auth";
+import { useAuth, homeFor } from "../../lib/auth";
 import { whatsappLink } from "../../lib/publicContact";
 import { PublicRevealObserver } from "./Reveal";
 import "./PublicHeader.css";
@@ -77,11 +77,9 @@ export default function PublicHeader({
           </nav>
 
           <div className="vac-header-actions">
-            {!user ? (
-              <Link to="/connexion" className="vac-login-link">
-                Se connecter
-              </Link>
-            ) : null}
+            <Link to={user ? homeFor(user) : "/connexion"} className="vac-login-link">
+              {user ? "Mon espace" : "Se connecter"}
+            </Link>
             <ButtonLink to={ctaTo} variant="primary">
               {ctaLabel}
             </ButtonLink>
@@ -116,11 +114,9 @@ export default function PublicHeader({
             <NavigationLinks activePath={activePath} onNavigate={closeMenu} />
           </nav>
           <div className="vac-mobile-menu-actions">
-            {!user ? (
-              <Link to="/connexion" className="vac-mobile-login" onClick={closeMenu}>
-                Se connecter à mon espace
-              </Link>
-            ) : null}
+            <Link to={user ? homeFor(user) : "/connexion"} className="vac-mobile-login" onClick={closeMenu}>
+              {user ? "Aller à mon espace" : "Se connecter à mon espace"}
+            </Link>
             <a
               className="vac-mobile-whatsapp"
               href={whatsappLink("Bonjour Vélona, j'aimerais en savoir plus sur vos programmes.")}
