@@ -6218,3 +6218,14 @@ textarea.input {
   }
 }
 
+/* ---------- Rendez-vous à venir ---------- */
+/* Le texte garde une largeur lisible : sur téléphone, les boutons passent dessous */
+.appt-row .grow {
+  flex: 1 1 200px;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}

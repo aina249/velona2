@@ -42,11 +42,13 @@ export default function Rdv() {
                 <Card title="À venir" pad={false}>
                   <ul className="list">
                     {upcoming.map((a) => (
-                      <li key={a.id} className="list-row">
+                      <li key={a.id} className="list-row appt-row">
                         <span className="list-icon"><Icon name={a.format === 'visio' ? 'video' : 'pin'} size={18} /></span>
                         <div className="grow"><strong>{fmtDateTime(a.starts_at)}</strong><p className="muted small">{a.kind === 'bilan' ? 'Bilan nutritionnel' : 'Consultation de suivi'} · {a.format === 'visio' ? 'visio (salle ouverte 15 min avant)' : 'cabinet'}</p></div>
-                        {a.format === 'visio' ? <ButtonLink to={`/app/visio/${a.id}`} size="sm" icon="video">Rejoindre</ButtonLink> : null}
-                        <Button variant="ghost" size="sm" loading={cancel.busy} onClick={() => { if (confirm('Annuler ce rendez-vous ?')) cancel.run(a.id); }}>Annuler</Button>
+                        <div className="row-actions">
+                          {a.format === 'visio' ? <ButtonLink to={`/app/visio/${a.id}`} size="sm" icon="video">Rejoindre</ButtonLink> : null}
+                          <Button variant="ghost" size="sm" loading={cancel.busy} onClick={() => { if (confirm('Annuler ce rendez-vous ?')) cancel.run(a.id); }}>Annuler</Button>
+                        </div>
                       </li>
                     ))}
                   </ul>
