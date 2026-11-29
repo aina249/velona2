@@ -421,6 +421,7 @@ export function MenuPlanner({ clientId, profile, subscription }) {
           <Field label="Mot pour le client (facultatif)"><Textarea value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); }} placeholder="Ex. Cette semaine, on augmente les légumes au dîner." /></Field>
           <div className="row-actions">
             <Button variant="ghost" icon="copy" loading={copy.busy} onClick={() => copy.run()}>Copier la semaine précédente</Button>
+            {plan.some((i) => i.meal_id) && !dirty ? <a className="btn btn-ghost" href={`/api/admin/clients/${clientId}/menu/pdf?week=${week}`} download><Icon name="download" size={18} /> PDF de la semaine</a> : null}
             <Button icon="check" variant={dirty ? 'primary' : 'ghost'} disabled={!dirty} loading={save.busy} onClick={() => save.run()}>{dirty ? 'Enregistrer le menu' : 'Menu enregistré'}</Button>
           </div>
         </>
@@ -466,7 +467,7 @@ function FacturesTab({ d, reload }) {
       <Button icon="plus" className="self-start" onClick={() => setCreating(true)}>Nouvelle facture</Button>
       {d.invoices.length ? <InvoiceTable invoices={d.invoices} onChange={reload} onView={setView} /> : <Empty icon="invoice" title="Aucune facture" />}
       {creating ? <NewInvoice clientId={d.user.id} onClose={() => setCreating(false)} onDone={() => { setCreating(false); reload(); }} /> : null}
-      {view ? <InvoiceView invoice={view} client={`${d.user.first_name} ${d.user.last_name}`} onClose={() => setView(null)} /> : null}
+      {view ? <InvoiceView admin invoice={view} client={`${d.user.first_name} ${d.user.last_name}`} onClose={() => setView(null)} /> : null}
     </div>
   );
 }

@@ -49,6 +49,7 @@ export default function Menus() {
           <div className="stack">
             {d.note ? <Notice icon="message"><strong>Le mot d'Annick :</strong> {d.note}</Notice> : null}
             <MenuWeek items={d.items} day={day} setDay={setDay} />
+            <a className="btn btn-secondary block" href={`/api/me/menu/pdf?week=${week}`} download><Icon name="download" size={18} /> Télécharger la semaine en PDF</a>
           </div>
         ) : <Empty icon="menu" title="Pas encore de menu cette semaine">Annick prépare vos menus après votre bilan. Ils apparaîtront ici.</Empty>)}
       </Async>

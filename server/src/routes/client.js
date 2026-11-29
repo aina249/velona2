@@ -8,6 +8,7 @@ const { notify } = require('../lib/mailer');
 const { pushRole } = require('../lib/push');
 const messages = require('../lib/messages');
 const appointments = require('../lib/appointments');
+const documents = require('../lib/documents');
 const video = require('../lib/video');
 
 const client = requireAuth('client');
@@ -134,6 +135,14 @@ module.exports = (r) => {
   r.get('/api/me/menu', client, async (req) => {
     const week = mondayOf(v.date(req.query.week, 'semaine') || todayLocal());
     return menuWithMeals(req.user.id, week);
+  });
+
+  // Menus de la semaine en PDF (A4 paysage, à imprimer ou partager)
+  r.get('/api/me/menu/pdf', client, async (req, res) => {
+    const week = mondayOf(v.date(req.query.week, 'semaine') || todayLocal());
+    const menu = await menuWithMeals(req.user.id, week);
+    if (!menu.items.length) throw new HttpError(404, 'Pas de menu pour cette semaine');
+    documents.sendPdf(res, documents.menuPdf(menu, req.user, await getSettings()), `menus-velona-${week}.pdf`);
   });
 
   // ---------- Repas livrés ----------
@@ -282,6 +291,13 @@ module.exports = (r) => {
     invoices: await db.many('SELECT * FROM invoices WHERE client_id = $1 ORDER BY issued_at DESC', [req.user.id]),
     payment: (await getSettings()).payment,
   }));
+
+  // Facture en PDF
+  r.get('/api/me/invoices/:id/pdf', client, async (req, res) => {
+    const inv = await db.one('SELECT * FROM invoices WHERE id = $1 AND client_id = $2', [v.id(req.params.id), req.user.id]);
+    if (!inv) throw new HttpError(404, 'Facture introuvable');
+    documents.sendPdf(res, documents.invoicePdf(inv, req.user, await getSettings()), `facture-${inv.number}.pdf`);
+  });
 
   r.post('/api/me/invoices/:id/declare', client, async (req) => {
     const method = v.oneOf(req.body.method, 'moyen de paiement', ['mvola', 'orange_money', 'airtel_money', 'especes', 'virement'], { required: true });

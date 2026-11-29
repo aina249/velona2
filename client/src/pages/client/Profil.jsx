@@ -143,10 +143,11 @@ function DeclareModal({ invoice, onClose, onDone }) {
   );
 }
 
-export function InvoiceView({ invoice, onClose, client, cabinet }) {
+export function InvoiceView({ invoice, onClose, client, cabinet, admin = false }) {
   const i = invoice;
+  const pdf = admin ? `/api/admin/invoices/${i.id}/pdf` : `/api/me/invoices/${i.id}/pdf`;
   return (
-    <Modal title={`Facture ${i.number}`} onClose={onClose} wide footer={<Button icon="print" onClick={() => window.print()}>Imprimer / PDF</Button>}>
+    <Modal title={`Facture ${i.number}`} onClose={onClose} wide footer={<a className="btn btn-primary" href={pdf} download><Icon name="download" size={18} /> Télécharger le PDF</a>}>
       <div className="invoice-doc print-area">
         <div className="invoice-top">
           <div><img src="/wordmark.png" alt="Vélona" height="34" /><p className="muted small">{cabinet ? cabinet.address : ''} Antananarivo</p></div>

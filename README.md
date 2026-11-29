@@ -142,6 +142,15 @@ L'espace client, le cockpit et la cuisine ont un mode sombre : « Automatique »
 Paramètres → Cet appareil. Le choix est propre à chaque appareil. Le site
 vitrine et les pages de connexion restent clairs ; l'impression aussi.
 
+### Documents PDF : factures et menus
+
+Les factures (client et cockpit) et les menus de la semaine se téléchargent en
+vrai fichier PDF, à imprimer ou à partager sur WhatsApp. Ils sont générés par
+le serveur en Node pur (`server/src/lib/pdf.js`) : polices standard du PDF
+(accents français), logo, pagination. La facture à régler rappelle les numéros
+MVola / Orange Money / Airtel Money ; les menus tiennent sur une page A4 paysage
+(les descriptions se raccourcissent si la semaine est très remplie).
+
 ### Rendez-vous : report et agenda du téléphone
 
 Le client peut **déplacer** un rendez-vous (nouveau créneau libre, cabinet ou
@@ -264,9 +273,10 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ```bash
 cd server && npm start &      # sur une base de démonstration
-npm test                      # 40 tests : sécurité, inscription, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous (report, fichier agenda), visio, factures, menus, cuisine
+npm test                      # 41 tests : sécurité, inscription, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous (report, fichier agenda), PDF, visio, factures, menus, cuisine
 npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
 npm run test:push             # 5 tests unitaires du push (dont le vecteur officiel RFC 8291)
+npm run test:pdf              # 7 tests unitaires des PDF (structure du fichier, accents, mise en page)
 ```
 
 ---

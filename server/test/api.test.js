@@ -252,6 +252,28 @@ async function test(name, fn) {
     const unread = await client('GET', '/api/me/messages/unread'); assert.strictEqual(unread.data.unread, 0);
     ctrl.abort();
   });
+  await test('PDF : menus et factures réservés à leur propriétaire, vrai fichier PDF', async () => {
+    const anonR = await fetch(`${BASE}/api/me/menu/pdf`); assert.strictEqual(anonR.status, 401);
+    const headers = { cookie: client.cookie() };
+    assert.strictEqual((await fetch(`${BASE}/api/me/menu/pdf?week=2020-01-06`, { headers })).status, 404, 'semaine sans menu');
+    assert.strictEqual((await fetch(`${BASE}/api/me/invoices/999999999/pdf`, { headers })).status, 404, 'facture d’un autre ou inexistante');
+    // Menu déposé directement en base pour le client de test (la composition passe d'habitude par le cockpit)
+    const { db, mondayOf, todayLocal } = require('../src/lib/core');
+    const meal = await db.one('SELECT id FROM meals ORDER BY id LIMIT 1');
+    if (!meal) return;
+    const week = mondayOf(todayLocal());
+    await db.query(`INSERT INTO menu_plans (client_id, week_start, items, note) VALUES ($1, $2, $3, 'Bonne semaine !')
+      ON CONFLICT (client_id, week_start) DO UPDATE SET items = EXCLUDED.items`, [clientId, week, JSON.stringify([{ day: 0, slot: 'dejeuner', meal_id: meal.id }])]);
+    const r = await fetch(`${BASE}/api/me/menu/pdf?week=${week}`, { headers });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
+    assert.match(r.headers.get('content-disposition'), /attachment; filename="menus-velona-\d{4}-\d{2}-\d{2}\.pdf"/);
+    const buf = Buffer.from(await r.arrayBuffer());
+    assert.strictEqual(buf.subarray(0, 8).toString(), '%PDF-1.4'); assert.ok(buf.toString('latin1').trimEnd().endsWith('%%EOF'));
+    const other = agent();
+    await other('POST', '/api/auth/register', { first_name: 'Autre', last_name: 'Client', email: `autre${Date.now()}@velona.test`, phone: '1', password: 'motdepasse123', consent: true });
+    const otherMenu = await fetch(`${BASE}/api/me/menu/pdf?week=${week}`, { headers: { cookie: other.cookie() } });
+    assert.strictEqual(otherMenu.status, 404, 'un autre client ne reçoit pas ce menu');
+  });
   await test('Notifications push : configuration publique, abonnement réservé aux comptes', async () => {
     const c = await anon('GET', '/api/push/config'); assert.strictEqual(c.status, 200);
     const r = await anon('POST', '/api/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: {} }); assert.strictEqual(r.status, 401);

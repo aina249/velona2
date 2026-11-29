@@ -27,7 +27,7 @@ export default function Invoices() {
         {({ invoices }) => (invoices.length ? <InvoiceTable invoices={invoices} showClient onChange={reload} onView={setView} /> : <Empty icon="invoice" title="Aucune facture" />)}
       </Async>
       {creating && clients.data ? <NewInvoice clients={clients.data.clients.filter((c) => c.active)} onClose={() => setCreating(false)} onDone={() => { setCreating(false); reload(); }} /> : null}
-      {view ? <InvoiceView invoice={view} client={`${view.first_name} ${view.last_name}`} onClose={() => setView(null)} /> : null}
+      {view ? <InvoiceView admin invoice={view} client={`${view.first_name} ${view.last_name}`} onClose={() => setView(null)} /> : null}
     </div>
   );
 }

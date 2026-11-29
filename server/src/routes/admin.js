@@ -9,6 +9,7 @@ const video = require('../lib/video');
 const { push } = require('../lib/push');
 const messages = require('../lib/messages');
 const appointments = require('../lib/appointments');
+const documents = require('../lib/documents');
 
 // Contenu volontairement général : la notification peut s'afficher sur un écran verrouillé
 const PUSH_MESSAGE = { title: 'Nouveau message d\'Annick', body: 'Touchez pour lire le message dans votre espace Vélona.', url: '/app/messages', tag: 'messages' };
@@ -432,6 +433,21 @@ module.exports = (r) => {
   });
 
   // ---------- Factures ----------
+  // Documents PDF (facture, menus d'un client)
+  r.get('/api/admin/invoices/:id/pdf', admin, async (req, res) => {
+    const inv = await db.one('SELECT * FROM invoices WHERE id = $1', [v.id(req.params.id)]);
+    if (!inv) throw new HttpError(404, 'Facture introuvable');
+    const u = await db.one('SELECT first_name, last_name, email, phone FROM users WHERE id = $1', [inv.client_id]);
+    documents.sendPdf(res, documents.invoicePdf(inv, u, await getSettings()), `facture-${inv.number}.pdf`);
+  });
+  r.get('/api/admin/clients/:id/menu/pdf', admin, async (req, res) => {
+    const id = v.id(req.params.id);
+    const u = await clientExists(id);
+    const week = mondayOf(v.date(req.query.week, 'semaine') || todayLocal());
+    const menu = await menuWithMeals(id, week);
+    if (!menu.items.length) throw new HttpError(404, 'Pas de menu enregistré pour cette semaine');
+    documents.sendPdf(res, documents.menuPdf(menu, u, await getSettings()), `menus-${u.first_name}-${u.last_name}-${week}.pdf`);
+  });
   r.get('/api/admin/invoices', admin, async (req) => {
     const st = v.oneOf(req.query.status, 'statut', ['en_attente', 'declaree', 'payee', 'annulee']);
     return { invoices: await db.many(`SELECT i.*, u.first_name, u.last_name FROM invoices i JOIN users u ON u.id = i.client_id
