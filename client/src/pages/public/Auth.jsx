@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth, homeFor } from '../../lib/auth';
 import { Link, navigate, useRoute } from '../../lib/router';
-import { Button, Field, Input, PasswordInput, ErrorBox } from '../../ui/kit';
+import { Button, ButtonLink, Field, Input, PasswordInput, ErrorBox } from '../../ui/kit';
 import { get, post } from '../../lib/api';
 
 export function AuthLayout({ children, title, subtitle }) {
@@ -128,7 +128,83 @@ export function Login() {
       </form>
       <p className="auth-switch">Pas encore de compte ? <Link to="/inscription">Créer mon compte</Link></p>
       <p className="auth-switch"><Link to="/test">Faire le test de vitalité gratuit</Link></p>
-      <p className="hint center">Mot de passe oublié ? Écrivez à Annick : elle vous enverra un mot de passe temporaire.</p>
+      <p className="auth-switch"><Link to="/mot-de-passe-oublie">Mot de passe oublié ?</Link></p>
+    </AuthLayout>
+  );
+}
+
+export function ForgotPassword() {
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try { await post('/auth/forgot', { email }); setSent(true); }
+    catch (err) { setError(err); }
+    finally { setBusy(false); }
+  };
+  if (sent) {
+    return (
+      <AuthLayout title="Vérifiez vos e-mails" subtitle={`Si un compte existe pour ${email}, un lien pour choisir un nouveau mot de passe vient de vous être envoyé.`}>
+        <div className="stack">
+          <p className="muted small">Le lien est valable 30 minutes. Pensez à regarder dans les courriers indésirables. Rien reçu ? Écrivez à Annick, elle pourra vous aider.</p>
+          <Button variant="secondary" className="block" onClick={() => setSent(false)}>Renvoyer un lien</Button>
+        </div>
+        <p className="auth-switch"><Link to="/connexion">Retour à la connexion</Link></p>
+      </AuthLayout>
+    );
+  }
+  return (
+    <AuthLayout title="Mot de passe oublié" subtitle="Indiquez l'e-mail de votre compte : nous vous enverrons un lien pour en choisir un nouveau.">
+      <form onSubmit={submit} className="stack">
+        <ErrorBox error={error} />
+        <Field label="E-mail"><Input type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Button type="submit" loading={busy} className="block">Recevoir le lien</Button>
+      </form>
+      <p className="auth-switch"><Link to="/connexion">Retour à la connexion</Link></p>
+    </AuthLayout>
+  );
+}
+
+export function ResetPassword() {
+  const { setUser } = useAuth();
+  const { query } = useRoute();
+  // Le jeton est lu une fois puis retiré de la barre d'adresse (historique, captures d'écran)
+  const [token] = useState(() => query.token || '');
+  useEffect(() => { if (query.token) window.history.replaceState(null, '', '/reinitialiser'); }, []);
+  const [f, setF] = useState({ next: '', confirm: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (f.next !== f.confirm) return setError(new Error('Les deux mots de passe ne correspondent pas'));
+    setBusy(true); setError(null);
+    try {
+      const { user } = await post('/auth/reset', { token, password: f.next });
+      setUser(user);
+      navigate(homeFor(user), { replace: true });
+    } catch (err) { setError(err); }
+    finally { setBusy(false); }
+  };
+  if (!token) {
+    return (
+      <AuthLayout title="Lien incomplet" subtitle="Ce lien de réinitialisation est incomplet ou a déjà été utilisé.">
+        <ButtonLink to="/mot-de-passe-oublie" className="block">Faire une nouvelle demande</ButtonLink>
+        <p className="auth-switch"><Link to="/connexion">Retour à la connexion</Link></p>
+      </AuthLayout>
+    );
+  }
+  return (
+    <AuthLayout title="Nouveau mot de passe" subtitle="Choisissez un mot de passe que vous n'utilisez pas ailleurs.">
+      <form onSubmit={submit} className="stack">
+        <ErrorBox error={error} />
+        <Field label="Nouveau mot de passe" hint="8 caractères minimum"><PasswordInput autoComplete="new-password" minLength={8} required autoFocus value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label="Confirmer"><PasswordInput autoComplete="new-password" minLength={8} required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
+        <Button type="submit" loading={busy} className="block">Enregistrer et me connecter</Button>
+      </form>
+      {error ? <p className="auth-switch"><Link to="/mot-de-passe-oublie">Demander un nouveau lien</Link></p> : null}
     </AuthLayout>
   );
 }

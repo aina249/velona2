@@ -1,5 +1,5 @@
 'use strict';
-const { db, v, config, hashPassword, verifyPassword, todayLocal, addDays } = require('../lib/core');
+const { db, v, config, hashPassword, verifyPassword, sha256, randomToken, todayLocal, addDays } = require('../lib/core');
 const { HttpError } = require('../lib/http');
 const auth = require('../lib/auth');
 const oauth = require('../lib/oauth');
@@ -45,6 +45,7 @@ async function availableSlots() {
 }
 
 const VITALITY_QUESTIONS = 12;
+const RESET_MINUTES = 30;
 
 module.exports = (r) => {
   // Lancement et retour des connexions Google / Facebook. Ces routes font une
@@ -101,6 +102,49 @@ module.exports = (r) => {
     // Déconnecte les autres appareils
     await db.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> encode(sha256(convert_to($2, \'UTF8\')), \'hex\')', [req.user.id, req.cookies.vsid || '']);
     return { ok: true };
+  });
+
+  // Mot de passe oublié : la réponse est toujours identique, pour ne pas révéler
+  // quelles adresses ont un compte. Le lien est valable RESET_MINUTES et à usage unique.
+  r.post('/api/auth/forgot', async (req) => {
+    auth.rateLimit('forgot:' + auth.clientIp(req), 10, 60 * 60 * 1000);
+    const email = v.email(req.body.email);
+    auth.rateLimit('forgot:' + email, 3, 60 * 60 * 1000);
+    const u = await db.one('SELECT id, email, first_name, active FROM users WHERE lower(email) = lower($1)', [email]);
+    if (u && u.active) {
+      const token = randomToken(32);
+      await db.tx(async (t) => {
+        await t.query('DELETE FROM password_resets WHERE user_id = $1', [u.id]);
+        await t.query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + ($3 || ' minutes')::interval)`,
+          [sha256(token), u.id, String(RESET_MINUTES)]);
+      });
+      notify(u.email, 'Réinitialiser votre mot de passe Vélona',
+        `Bonjour ${u.first_name},\n\nVous avez demandé à changer votre mot de passe. Cliquez sur ce lien pour en choisir un nouveau (valable ${RESET_MINUTES} minutes, une seule fois) :\n\n${config.appUrl}/reinitialiser?token=${token}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail : votre mot de passe actuel reste valable.\n\nAnnick`);
+    }
+    return { ok: true };
+  });
+
+  r.post('/api/auth/reset', async (req, res) => {
+    auth.rateLimit('reset:' + auth.clientIp(req), 20, 60 * 60 * 1000);
+    const token = v.str(req.body.token, 'lien', { required: true, max: 100 });
+    const password = v.str(req.body.password, 'mot de passe', { required: true, min: 8, max: 200 });
+    const user = await db.tx(async (t) => {
+      // Consommation atomique du jeton : deux requêtes simultanées ne peuvent pas l'utiliser deux fois
+      const row = await t.one(`UPDATE password_resets SET used_at = now()
+        WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() RETURNING user_id`, [sha256(token)]);
+      if (!row) throw new HttpError(400, 'Ce lien n’est plus valable. Faites une nouvelle demande.');
+      const u = await t.one(`UPDATE users SET password_hash = $1, must_change_password = false
+        WHERE id = $2 AND active RETURNING *`, [hashPassword(password), row.user_id]);
+      if (!u) throw new HttpError(400, 'Ce lien n’est plus valable. Faites une nouvelle demande.');
+      // Déconnecte tous les appareils et invalide les autres liens éventuels
+      await t.query('DELETE FROM sessions WHERE user_id = $1', [u.id]);
+      await t.query('DELETE FROM password_resets WHERE user_id = $1 AND token_hash <> $2', [u.id, sha256(token)]);
+      return u;
+    });
+    await auth.createSession(res, user.id);
+    notify(user.email, 'Votre mot de passe Vélona a été modifié',
+      `Bonjour ${user.first_name},\n\nVotre mot de passe vient d'être modifié et vos autres appareils ont été déconnectés.\nSi ce n'est pas vous, écrivez immédiatement à Annick.\n\nAnnick`);
+    return { user: auth.publicUser(user) };
   });
 
   // Test de vitalité (public)

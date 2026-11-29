@@ -180,6 +180,34 @@ async function test(name, fn) {
     const r = await client('POST', '/api/auth/password', { current: 'motdepasse123', next: 'nouveau-mdp-456' }); assert.strictEqual(r.status, 200);
     const me = await client('GET', '/api/auth/me'); assert.ok(me.data.user, 'la session courante reste active');
   });
+  await test('Mot de passe oublié : même réponse que le compte existe ou non', async () => {
+    const known = await anon('POST', '/api/auth/forgot', { email });
+    const unknown = await anon('POST', '/api/auth/forgot', { email: 'personne-' + email });
+    assert.strictEqual(known.status, 200); assert.deepStrictEqual(known.data, unknown.data);
+  });
+  await test('Mot de passe oublié : lien invalide refusé', async () => {
+    const r = await anon('POST', '/api/auth/reset', { token: 'faux-jeton', password: 'autre-mdp-789' });
+    assert.strictEqual(r.status, 400);
+  });
+  await test('Mot de passe oublié : réinitialisation complète, lien à usage unique', async () => {
+    // Le jeton n'existe que dans l'e-mail : on en dépose un directement en base (même serveur de test)
+    const { db, sha256 } = require('../src/lib/core');
+    const token = 'jeton-test-' + Date.now();
+    await db.query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '30 minutes')`, [sha256(token), clientId]);
+    const other = agent();
+    await other('POST', '/api/auth/login', { email, password: 'nouveau-mdp-456' });
+    const short = await anon('POST', '/api/auth/reset', { token, password: 'court' });
+    assert.strictEqual(short.status, 400, 'mot de passe trop court refusé');
+    const r = await client('POST', '/api/auth/reset', { token, password: 'reinit-mdp-789' });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.strictEqual(r.data.user.id, clientId);
+    const again = await anon('POST', '/api/auth/reset', { token, password: 'encore-mdp-000' });
+    assert.strictEqual(again.status, 400, 'lien déjà utilisé');
+    const old = await anon('POST', '/api/auth/login', { email, password: 'nouveau-mdp-456' });
+    assert.strictEqual(old.status, 401, 'ancien mot de passe refusé');
+    const revoked = await other('GET', '/api/auth/me'); assert.strictEqual(revoked.data.user, null, 'autres appareils déconnectés');
+    const me = await client('GET', '/api/auth/me'); assert.strictEqual(me.data.user.id, clientId, 'connecté après réinitialisation');
+    await db.pool.end();
+  });
   await test('Réinitialisation par Annick + désactivation', async () => {
     const r = await admin('POST', `/api/admin/clients/${clientId}/reset-password`); assert.ok(r.data.temp_password.length >= 10);
     const me = await client('GET', '/api/auth/me'); assert.strictEqual(me.data.user, null, 'sessions révoquées');

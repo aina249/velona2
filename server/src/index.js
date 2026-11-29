@@ -25,6 +25,7 @@ const handler = createHandler({
 // Rappels automatiques (toutes les heures) : check-in hebdomadaire et rendez-vous du lendemain
 async function reminders() {
   const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: config.timezone, dateStyle: 'full', timeStyle: 'short' });
+  await db.query(`DELETE FROM password_resets WHERE expires_at < now() - interval '1 day'`);
   const appts = await db.many(`UPDATE appointments a SET reminder_sent = true FROM users u
     WHERE u.id = a.client_id AND a.status = 'confirme' AND NOT a.reminder_sent AND a.starts_at BETWEEN now() + interval '12 hours' AND now() + interval '30 hours'
     RETURNING a.id, a.starts_at, a.format, u.email, u.first_name`);

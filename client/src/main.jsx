@@ -10,7 +10,7 @@ import {
 import { AuthProvider, useAuth, homeFor } from "./lib/auth";
 import { ToastProvider, Loading } from "./ui/kit";
 import { Icon } from "./ui/icons";
-import { Login, Register, ForcePassword } from "./pages/public/Auth";
+import { Login, Register, ForcePassword, ForgotPassword, ResetPassword } from "./pages/public/Auth";
 import Test from "./pages/public/Test";
 import Home from "./pages/public/Home";
 import Methode from "./pages/public/Methode";
@@ -136,6 +136,8 @@ function Root() {
       "/",
       "/connexion",
       "/inscription",
+      "/mot-de-passe-oublie",
+      "/reinitialiser",
       "/test",
       "/methode",
       "/programmes",
@@ -156,10 +158,13 @@ function Root() {
     if (path === "/") return;
 
     // Redirection après connexion ou inscription.
-    if (path === "/connexion" || path === "/inscription") {
+    if (path === "/connexion" || path === "/inscription" || path === "/mot-de-passe-oublie") {
       navigate(homeFor(user), { replace: true });
       return;
     }
+    // Lien de réinitialisation ouvert alors qu'une session est déjà active :
+    // on laisse la page s'afficher (elle remplace la session après succès).
+    if (path === "/reinitialiser") return;
 
     // Vérification des routes autorisées selon le rôle.
     const area = path.split("/")[1];
@@ -193,7 +198,9 @@ function Root() {
   if (path === "/repas") return <RepasPublic />;
   if (path === "/a-propos") return <Apropos />;
   if (path === "/contact") return <Contact />;
+  if (path === "/reinitialiser") return <ResetPassword />;
   if (!user) {
+    if (path === "/mot-de-passe-oublie") return <ForgotPassword />;
     if (path === "/inscription") return <Register />;
     if (path === "/connexion") return <Login />;
     return <Home />;

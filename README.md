@@ -199,7 +199,7 @@ Copiez aussi ces sauvegardes hors du serveur (autre machine ou stockage chiffré
 ### Automatique
 
 - Alertes du tableau de bord : client sans check-in depuis 10 jours, poids en hausse sur deux relevés, glycémie en hausse de plus de 10 %, paiement déclaré ou en retard, programme qui se termine (renouvellement).
-- E-mails (si `SMTP_URL` est renseigné) : bienvenue, confirmation et rappel de rendez-vous la veille, rappel de check-in hebdomadaire, nouvelle facture, nouveau message. Historique dans Paramètres → E-mails.
+- E-mails (si `SMTP_URL` est renseigné) : bienvenue, confirmation et rappel de rendez-vous la veille, rappel de check-in hebdomadaire, nouvelle facture, nouveau message, lien « mot de passe oublié » (valable 30 min, usage unique) et confirmation de changement. Historique dans Paramètres → E-mails.
 - Réponse automatique à chaque premier message de la journée, rappelant de consulter un médecin en cas de symptôme.
 
 ---
@@ -214,7 +214,7 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ```bash
 cd server && npm start &      # sur une base de démonstration
-npm test                      # 32 tests : sécurité, inscription, check-in, rendez-vous, visio, factures, menus, cuisine
+npm test                      # 35 tests : sécurité, inscription, mot de passe oublié, check-in, rendez-vous, visio, factures, menus, cuisine
 npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
 ```
 
@@ -231,6 +231,5 @@ npm run test:video            # 11 tests unitaires de la visio Daily (sans rése
 
 - Paiement automatique MVola / Orange Money (API marchands, après ouverture des comptes).
 - Notifications WhatsApp ou SMS.
-- Réinitialisation du mot de passe par e-mail (aujourd'hui : Annick génère un mot de passe temporaire).
 - Application Android (même API).
 - Export PDF du plan alimentaire, programmes en ligne, ateliers.
