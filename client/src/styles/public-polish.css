@@ -2346,3 +2346,63 @@
   }
 }
 
+/* ---------- Largeur du site public sur grand écran ---------- */
+/* Une seule largeur de contenu pour tout le site public, en-tête compris :
+   1320 px, puis 1440 px sur les très grands écrans. Les colonnes de lecture
+   volontairement étroites (paragraphes, FAQ, « À propos ») ne changent pas.
+   En dessous de 1280 px (téléphones, tablettes, petits portables) : rien ne change. */
+@media (min-width: 1280px) {
+  :root {
+    --public-width: 1320px;
+  }
+
+  /* Contenu aligné à 64 px du bord au minimum, --public-width au maximum.
+     Conteneurs avec 24 px de marge intérieure : */
+  .vac-header-inner,
+  .vac-container,
+  .contact-hero .vac-container,
+  .methode-hero-inner,
+  .methode-step-inner,
+  .vac-home .vac-hero {
+    width: min(100% - 80px, calc(var(--public-width) + 48px));
+    max-width: none;
+  }
+
+  /* Accueil, Méthode, carrousel, test de vitalité : conteneurs sans marge intérieure */
+  .vac-home .vac-container,
+  .vac-home .methode-hero-inner,
+  .vac-home .methode-step-inner,
+  .vac-home .methode-engagement-inner,
+  .motion-carousel__toolbar,
+  .test-page--public .test-main {
+    width: min(100% - 128px, var(--public-width));
+  }
+
+  /* Le pied de page n'ajoute pas sa propre marge : même bord que le reste */
+  .vac-footer {
+    padding-inline: 0;
+  }
+
+  .vac-home .methode-final-inner {
+    max-width: var(--public-width);
+  }
+
+  /* Repas livrés · « Comment ça marche » : la frise et les colonnes suivent la largeur */
+  .meals-how-line {
+    max-width: none;
+  }
+
+  .meals-how-grid {
+    gap: 56px;
+  }
+
+  .meals-how-grid article {
+    max-width: 420px;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --public-width: 1440px;
+  }
+}
