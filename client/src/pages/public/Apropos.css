@@ -20,11 +20,9 @@
 }
 
 .vac-about-page .about-intro {
-  display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.78fr);
   align-items: center;
   gap: clamp(40px, 8vw, 112px);
-  padding-block: clamp(54px, 8vw, 112px) clamp(64px, 9vw, 124px);
 }
 
 .vac-about-page .about-intro-copy {
@@ -101,11 +99,9 @@
 }
 
 .vac-about-page .about-purpose {
-  display: grid;
   grid-template-columns: minmax(0, 0.86fr) minmax(280px, 1.14fr);
   gap: clamp(36px, 8vw, 120px);
   align-items: start;
-  padding-block: var(--about-space);
   border-top: 1px solid var(--about-line);
 }
 
@@ -145,7 +141,6 @@
 }
 
 .vac-about-page .about-purpose-copy {
-  max-width: 590px;
   margin: 0;
   color: var(--about-muted);
   font-size: var(--fs-body-lg);
@@ -154,7 +149,6 @@
 
 .vac-about-page .about-pillars {
   width: min(100% - 40px, 1180px);
-  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
   margin: 0 auto var(--about-space);
@@ -203,11 +197,9 @@
 }
 
 .vac-about-page .about-journey {
-  display: grid;
   grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
   gap: clamp(42px, 9vw, 132px);
   align-items: center;
-  padding-block: var(--about-space);
 }
 
 
@@ -286,15 +278,11 @@
   line-height: 1.6;
 }
 
-.vac-about-page .about-cta {
-  padding-bottom: var(--about-space);
-}
+
 
 .vac-about-page .about-cta-card {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 30px;
-  align-items: center;
   padding: clamp(32px, 5vw, 60px);
   color: var(--white);
   background: linear-gradient(135deg, var(--green), var(--green-dark));
@@ -369,9 +357,7 @@
     font-size: var(--fs-lead);
   }
 
-  .vac-about-page .about-quote-note {
-    margin-left: 21px;
-  }
+  
 
   .vac-about-page .about-intro-image {
     min-height: 355px;
@@ -486,12 +472,7 @@
   align-items: center;
 }
 
-.vac-about-page .about-timeline-intro {
-  max-width: 570px;
-  margin: 16px 0 0;
-  color: var(--about-muted);
-  line-height: 1.6;
-}
+
 
 .vac-about-page .about-timeline ol {
   position: relative;

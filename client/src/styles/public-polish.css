@@ -112,9 +112,7 @@
 .vac-home .vac-services,
 .vac-home .vac-app,
 .vac-home .vac-pourqui,
-.vac-home .vac-parcours,
-.vac-home .vac-nutritionniste,
-.vac-home .vac-practical {
+.vac-home .vac-nutritionniste {
   padding-block: var(--public-space);
 }
 
@@ -126,44 +124,34 @@
   margin-inline: auto;
 }
 
-.vac-home .vac-service-card,
-.vac-home .vac-programme-card,
-.vac-home .vac-formule-card {
+.vac-home .vac-service-card {
   transition: transform var(--public-standard) var(--public-ease),
     box-shadow var(--public-standard) var(--public-ease),
     border-color var(--public-standard) var(--public-ease);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .vac-home .vac-service-card:hover,
-  .vac-home .vac-programme-card:hover,
-  .vac-home .vac-formule-card:hover {
+  .vac-home .vac-service-card:hover {
     transform: translateY(-4px);
     box-shadow: var(--public-shadow);
   }
 
   .vac-home .vac-step-card:hover,
-  .vac-home .vac-pourqui-card:hover,
-  .vac-home .vac-philosophie-card:hover,
-  .vac-home .vac-practical-card:hover,
-  .vac-home .vac-parcours-card:hover {
+.vac-home .vac-pourqui-card:hover {
     transform: none;
     box-shadow: none;
   }
 }
 
-.vac-home .vac-nutritionniste-row,
-.vac-home .vac-apropos-row {
+.vac-home .vac-nutritionniste-row {
   gap: clamp(36px, 7vw, 96px);
 }
 
-.vac-home .vac-nutritionniste-img img,
-.vac-home .vac-apropos-img img {
+.vac-home .vac-nutritionniste-img img {
   box-shadow: 0 28px 64px rgba(31, 107, 79, 0.2);
 }
 
-.vac-home .vac-nutritionniste-badge,
-.vac-home .vac-apropos-badge {
+.vac-home .vac-nutritionniste-badge {
   box-shadow: 0 10px 26px rgba(31, 107, 79, 0.16);
 }
 
@@ -257,8 +245,7 @@
     padding-inline: 16px;
   }
 
-  .vac-home .vac-nutritionniste-row,
-  .vac-home .vac-apropos-row {
+  .vac-home .vac-nutritionniste-row {
     gap: 32px;
   }
 }
@@ -1563,10 +1550,7 @@
     padding: 14px 16px;
   }
 
-  .test-public-footer-inner {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+  
 }
 
 /* À propos — l'image et la déclaration d'intention reprennent la composition
@@ -1734,9 +1718,7 @@
 
 
 
-.vac-about-page .about-timeline-intro {
-  display: none;
-}
+
 
 .vac-about-page .about-cta {
   padding: clamp(70px, 8vw, 112px) 0;
