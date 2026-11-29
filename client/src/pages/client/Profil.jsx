@@ -6,6 +6,7 @@ import { useLoad, fmtDate, mga, INVOICE_STATUS, PAY_METHODS } from '../../lib/ut
 import { Async, Avatar, Button, Card, Empty, Field, Input, Modal, PageHeader, PasswordInput, Pills, StatusBadge, useSubmit, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import ProfileForm, { profilePayload } from '../shared/ProfileForm';
+import PushSettings from '../shared/PushSettings';
 
 export default function Profil() {
   const { user, logout } = useAuth();
@@ -31,6 +32,7 @@ export default function Profil() {
             <li><button type="button" className="list-row link-row danger" onClick={logout}><span className="list-icon"><Icon name="logout" size={18} /></span><span className="grow">Se déconnecter</span></button></li>
           </ul>
         </Card>
+        <PushSettings />
         <Notice icon="leaf">Vos données servent uniquement à votre suivi et ne sont jamais transmises à des tiers. Pour les consulter ou les supprimer, écrivez à Annick.</Notice>
         <p className="auth-legal">Conseils en nutrition et hygiène de vie, ne remplace pas un avis médical.</p>
       </div>

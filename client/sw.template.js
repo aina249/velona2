@@ -25,3 +25,28 @@ self.addEventListener('fetch', (e) => {
     return res;
   })));
 });
+
+// Notifications push : le contenu arrive chiffré, le navigateur le déchiffre avant cet événement
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Vélona', {
+    body: d.body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/favicon-32.png',
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/' },
+  }));
+});
+
+// Toucher la notification : réutilise un onglet Vélona déjà ouvert, sinon en ouvre un
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL(e.notification.data && e.notification.data.url || '/', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+    if (open) return open.focus().then((c) => (c && 'navigate' in c ? c.navigate(target) : c));
+    return self.clients.openWindow(target);
+  }));
+});

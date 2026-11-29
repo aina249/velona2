@@ -5,6 +5,7 @@ const { requireAuth } = require('../lib/auth');
 const { getSettings, savePhoto, FORMULAS } = require('../lib/domain');
 const { availableSlots } = require('./public');
 const { notify } = require('../lib/mailer');
+const { pushRole } = require('../lib/push');
 const video = require('../lib/video');
 
 const client = requireAuth('client');
@@ -187,6 +188,7 @@ module.exports = (r) => {
     const when = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Indian/Antananarivo', dateStyle: 'full', timeStyle: 'short' }).format(new Date(appt.starts_at));
     notify(req.user.email, 'Votre rendez-vous Vélona est confirmé', `Bonjour ${req.user.first_name},\n\nVotre ${kind === 'bilan' ? 'bilan nutritionnel' : 'consultation de suivi'} est confirmé le ${when} (${format === 'visio' ? 'en visio' : 'au cabinet'}).\n${format === 'cabinet' && s.cabinet.address ? 'Adresse : ' + s.cabinet.address + '\n' : ''}${format === 'visio' ? `Le jour J, rejoignez la visio depuis votre espace (ouverte ${video.OPEN_BEFORE_MIN} min avant) : ${video.joinLink(appt.id)}\n` : ''}\nÀ bientôt,\nAnnick`);
     const admins = await db.many(`SELECT email FROM users WHERE role = 'admin' AND active`);
+    pushRole('admin', { title: 'Nouveau rendez-vous', body: `${req.user.first_name} ${req.user.last_name} · ${when}`, url: '/cockpit/agenda', tag: `rdv-${appt.id}` });
     for (const a of admins) notify(a.email, 'Nouveau rendez-vous', `${req.user.first_name} ${req.user.last_name} a réservé un ${kind} le ${when} (${format}).`);
     return appt;
   });
@@ -218,6 +220,7 @@ module.exports = (r) => {
     const body = v.str(req.body.body, 'message', { required: !req.body.photo, max: 4000 }) || '';
     const photo = savePhoto(req.body.photo);
     const m = await db.one('INSERT INTO messages (client_id, sender_id, body, photo) VALUES ($1, $1, $2, $3) RETURNING *', [req.user.id, body, photo]);
+    pushRole('admin', { title: `Message de ${req.user.first_name} ${req.user.last_name}`, body: 'Touchez pour ouvrir la conversation.', url: `/cockpit/clients/${req.user.id}`, tag: `msg-${req.user.id}` });
     // Réponse automatique au premier message de la journée
     const s = await getSettings();
     const auto = await db.one(`SELECT id FROM messages WHERE client_id = $1 AND automatic AND created_at > now() - interval '1 day'`, [req.user.id]);

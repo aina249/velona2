@@ -5,6 +5,7 @@ import { useLoad, fmtDateTime, fmtDay, mga, num, METRICS, FORMULA_LABELS } from 
 import { Async, ButtonLink, Card, Progress, Badge, Notice } from '../../ui/kit';
 import { LineChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
+import { PushPrompt } from '../shared/PushSettings';
 
 export default function Home() {
   const { user } = useAuth();
@@ -32,6 +33,8 @@ export default function Home() {
                   <Icon name="chevron" />
                 </Link>
               ) : null}
+
+              <PushPrompt />
 
               {p ? (
                 <Card className="fade-up">

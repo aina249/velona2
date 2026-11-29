@@ -6,6 +6,11 @@ const { getSettings, saveSettings, computeAlerts, createInvoice, savePhoto, FORM
 const { cleanProfile, updateProfile, progress, menuWithMeals } = require('./client');
 const { notify } = require('../lib/mailer');
 const video = require('../lib/video');
+const { push } = require('../lib/push');
+
+// Contenu volontairement général : la notification peut s'afficher sur un écran verrouillé
+const PUSH_MESSAGE = { title: 'Nouveau message d\'Annick', body: 'Touchez pour lire le message dans votre espace Vélona.', url: '/app/messages', tag: 'messages' };
+const PUSH_INVOICE = { title: 'Nouvelle facture', body: 'Une facture est disponible dans votre espace Vélona.', url: '/app/factures', tag: 'factures' };
 const { localToUtc } = require('./public');
 const { config } = require('../lib/core');
 
@@ -209,6 +214,7 @@ module.exports = (r) => {
       if (amount) invoice = await createInvoice(t, { client_id: id, label: `Programme ${kind} jours`, items: [{ label: `Programme ${kind} jours`, amount_mga: amount }], amount_mga: amount });
       return { program: p, invoice };
     });
+    if (result.invoice) push(id, PUSH_INVOICE);
     if (result.invoice) notify(u.email, `Votre facture ${result.invoice.number}`, `Bonjour ${u.first_name},\n\nVotre programme ${kind} jours commence le ${start.split('-').reverse().join('/')}.\nFacture ${result.invoice.number} : ${amount.toLocaleString('fr-FR')} MGA, à régler depuis votre espace Vélona.\n\nAnnick`);
     return result;
   });
@@ -240,6 +246,7 @@ module.exports = (r) => {
     if (!c) throw new HttpError(404, 'Check-in introuvable');
     if (note && req.body.send_message !== false) {
       await db.query('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3)', [c.client_id, req.user.id, note]);
+      push(c.client_id, PUSH_MESSAGE);
     }
     return c;
   });
@@ -397,6 +404,7 @@ module.exports = (r) => {
     const body = v.str(req.body.body, 'message', { required: !req.body.photo, max: 4000 }) || '';
     const photo = savePhoto(req.body.photo);
     const m = await db.one('INSERT INTO messages (client_id, sender_id, body, photo) VALUES ($1, $2, $3, $4) RETURNING *', [id, req.user.id, body, photo]);
+    push(id, PUSH_MESSAGE);
     notify(u.email, 'Nouveau message d\'Annick', `Bonjour ${u.first_name},\n\nAnnick vous a écrit. Lisez son message dans votre espace Vélona : ${config.appUrl}/app/messages`);
     return m;
   });
@@ -418,6 +426,7 @@ module.exports = (r) => {
     }));
     const total = items.reduce((s, i) => s + i.amount_mga, 0);
     const inv = await db.tx((t) => createInvoice(t, { client_id: id, label: v.str(b.label, 'intitulé', { max: 200 }) || items[0].label, items, amount_mga: total, due_days: v.int(b.due_days, 'échéance', { min: 0, max: 90 }) ?? 7 }));
+    push(id, PUSH_INVOICE);
     notify(u.email, `Votre facture ${inv.number}`, `Bonjour ${u.first_name},\n\nUne nouvelle facture est disponible dans votre espace : ${inv.label}, ${total.toLocaleString('fr-FR')} MGA.\n\nAnnick`);
     return inv;
   });
@@ -433,6 +442,7 @@ module.exports = (r) => {
     if (!inv) throw new HttpError(400, 'Rien à rejeter');
     await db.query('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3)', [inv.client_id, req.user.id,
       `Je n'ai pas retrouvé votre paiement pour la facture ${inv.number}. Pouvez-vous vérifier la référence et la renvoyer ? Merci !`]);
+    push(inv.client_id, PUSH_MESSAGE);
     return inv;
   });
   r.post('/api/admin/invoices/:id/cancel', admin, async (req) => {

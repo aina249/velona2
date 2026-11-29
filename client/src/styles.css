@@ -6119,3 +6119,36 @@ textarea.input {
     font-size: 17px;
   }
 }
+
+/* ---------- Notifications push ---------- */
+.cta-card.push-prompt {
+  background: var(--green);
+  box-shadow: 0 12px 28px rgba(31, 107, 79, 0.25);
+}
+.cta-card.push-prompt:hover {
+  transform: none;
+}
+.push-prompt-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+.push-prompt .icon-btn {
+  color: #fff;
+  background: transparent;
+}
+.push-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 420px) {
+  .cta-card.push-prompt {
+    flex-wrap: wrap;
+  }
+  .push-prompt-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { get, post } from "./api";
 import { navigate } from "./router";
+import { disablePush } from "./push";
 
 const AuthCtx = createContext(null);
 
@@ -28,6 +29,8 @@ export function AuthProvider({ children }) {
       return d.user;
     },
     async logout() {
+      // Cet appareil cesse de recevoir les notifications du compte (avant la fin de session)
+      await disablePush().catch(() => {});
       try {
         await post("/auth/logout");
       } catch (_) {

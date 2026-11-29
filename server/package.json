@@ -12,7 +12,9 @@
     "seed:kitchen": "node src/seed.js --kitchen",
     "seed:demo": "node src/seed.js --admin --demo --kitchen",
     "test": "node test/api.test.js",
-    "test:video": "node test/video.test.js"
+    "test:video": "node test/video.test.js",
+    "test:push": "node test/push.test.js",
+    "push:keys": "node src/lib/push.js --keys"
   },
   "optionalDependencies": {
     "pg": "^8.13.0"

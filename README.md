@@ -135,6 +135,24 @@ Le flux ne conserve aucun jeton des fournisseurs. Il ouvre une session Vélona
 uniquement pour un compte client déjà créé avec la même adresse e-mail, afin de
 préserver le recueil de consentement effectué à l'inscription.
 
+### Notifications push
+
+Les clients et Annick peuvent recevoir des notifications sur leur téléphone ou
+leur ordinateur (Profil → Notifications pour les clients, Paramètres →
+Notifications dans le cockpit). L'envoi est écrit en Node pur (chiffrement
+RFC 8291, authentification VAPID RFC 8292) : aucun service tiers à payer.
+
+1. Générez les clés une seule fois : `cd server && npm run push:keys`.
+2. Copiez les trois lignes `VAPID_…` dans `server/.env` puis redémarrez.
+   Ne changez plus ces clés : les appareils abonnés devraient se réabonner.
+
+Notifications envoyées : nouveau message d'Annick, nouvelle facture, rappel de
+rendez-vous la veille, rappel de check-in, visio qui commence (client) ;
+nouveau message d'un client, nouveau rendez-vous, visio qui commence (Annick).
+Le texte reste général : aucune donnée de santé ni contenu de message
+n'apparaît sur l'écran verrouillé. HTTPS obligatoire ; sur iPhone (iOS 16.4+),
+l'appli doit d'abord être ajoutée à l'écran d'accueil.
+
 ### Visio intégrée (Daily)
 
 Les rendez-vous « en visio » se déroulent dans Vélona (`/app/visio/:id` pour le
@@ -214,8 +232,9 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ```bash
 cd server && npm start &      # sur une base de démonstration
-npm test                      # 35 tests : sécurité, inscription, mot de passe oublié, check-in, rendez-vous, visio, factures, menus, cuisine
+npm test                      # 37 tests : sécurité, inscription, mot de passe oublié, notifications push, check-in, rendez-vous, visio, factures, menus, cuisine
 npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
+npm run test:push             # 5 tests unitaires du push (dont le vecteur officiel RFC 8291)
 ```
 
 ---
@@ -230,6 +249,6 @@ npm run test:video            # 11 tests unitaires de la visio Daily (sans rése
 ## 8. Pistes pour la V2
 
 - Paiement automatique MVola / Orange Money (API marchands, après ouverture des comptes).
-- Notifications WhatsApp ou SMS.
+- Notifications WhatsApp ou SMS (en complément du push).
 - Application Android (même API).
 - Export PDF du plan alimentaire, programmes en ligne, ateliers.

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { db, v, config, todayLocal, mondayOf, addDays } = require('../lib/core');
 const { HttpError } = require('../lib/http');
+const { push } = require('../lib/push');
 const { requireAuth } = require('../lib/auth');
 const { generateOrders, shoppingList, FORMULAS } = require('../lib/domain');
 
@@ -46,6 +47,7 @@ module.exports = (r) => {
     if (status === 'incident') {
       await db.query('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3)', [row.client_id, req.user.id,
         `Un incident est survenu sur votre livraison du ${row.delivery_date.split('-').reverse().join('/')} : ${note}. Nous revenons vers vous très vite.`]);
+      push(row.client_id, { title: 'Information sur votre livraison', body: 'Un message vous attend dans votre espace Vélona.', url: '/app/messages', tag: 'messages' });
     }
     return row;
   });

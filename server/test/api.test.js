@@ -180,6 +180,22 @@ async function test(name, fn) {
     const r = await client('POST', '/api/auth/password', { current: 'motdepasse123', next: 'nouveau-mdp-456' }); assert.strictEqual(r.status, 200);
     const me = await client('GET', '/api/auth/me'); assert.ok(me.data.user, 'la session courante reste active');
   });
+  await test('Notifications push : configuration publique, abonnement réservé aux comptes', async () => {
+    const c = await anon('GET', '/api/push/config'); assert.strictEqual(c.status, 200);
+    const r = await anon('POST', '/api/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: {} }); assert.strictEqual(r.status, 401);
+  });
+  await test('Notifications push : adresse non autorisée refusée, abonnement puis désabonnement', async () => {
+    const cfg = await anon('GET', '/api/push/config');
+    if (!cfg.data.enabled) return; // clés VAPID absentes : rien d'autre à vérifier
+    const crypto = require('crypto');
+    const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+    const keys = { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') };
+    const bad = await client('POST', '/api/push/subscribe', { endpoint: 'https://127.0.0.1:5432/', keys }); assert.strictEqual(bad.status, 400);
+    const endpoint = `https://fcm.googleapis.com/fcm/send/test-${Date.now()}`;
+    const ok = await client('POST', '/api/push/subscribe', { endpoint, keys }); assert.strictEqual(ok.status, 200, JSON.stringify(ok.data));
+    const un = await client('POST', '/api/push/unsubscribe', { endpoint }); assert.strictEqual(un.status, 200);
+    const t = await client('POST', '/api/push/test'); assert.strictEqual(t.status, 400, 'plus aucun appareil abonné');
+  });
   await test('Mot de passe oublié : même réponse que le compte existe ou non', async () => {
     const known = await anon('POST', '/api/auth/forgot', { email });
     const unknown = await anon('POST', '/api/auth/forgot', { email: 'personne-' + email });
