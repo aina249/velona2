@@ -18,7 +18,7 @@ function useWidth(initial) {
 }
 
 // Courbe d'évolution : points [{ x: date, y: valeur }], ligne d'objectif facultative
-export function LineChart({ points, target, unit = '', height = 220, color = 'var(--green)', label = 'Évolution' }) {
+export function LineChart({ points, target, unit = '', height = 220, color = 'var(--green-text)', label = 'Évolution' }) {
   const [hover, setHover] = useState(null);
   const [box, width] = useWidth(640);
   const data = points.filter((p) => p.y !== null && p.y !== undefined && !Number.isNaN(p.y));
@@ -51,7 +51,7 @@ export function LineChart({ points, target, unit = '', height = 220, color = 'va
         <path d={path} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {data.map((p, i) => (
           <g key={i}>
-            <circle cx={sx(xs[i])} cy={sy(p.y)} r={hover === i ? 6 : 4} fill="#fff" stroke={color} strokeWidth="2.5" />
+            <circle cx={sx(xs[i])} cy={sy(p.y)} r={hover === i ? 6 : 4} fill="var(--surface)" stroke={color} strokeWidth="2.5" />
             <rect x={sx(xs[i]) - 14} y={T} width="28" height={H - T - B} fill="transparent" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onTouchStart={() => setHover(i)} />
             {i % step === 0 || i === data.length - 1 ? <text x={sx(xs[i])} y={H - 8} textAnchor="middle" className="axis">{fmtShort(p.x)}</text> : null}
           </g>

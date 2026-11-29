@@ -3,6 +3,7 @@ import { post, put } from '../../lib/api';
 import { useLoad, fmtDate } from '../../lib/util';
 import { Async, Badge, Button, Card, Field, Input, Modal, PageHeader, Pills, Select, Tabs, Textarea, useSubmit, Notice } from '../../ui/kit';
 import PushSettings from '../shared/PushSettings';
+import ThemeSettings from '../shared/ThemeSettings';
 
 const PRICE_FIELDS = [
   ['bilan', 'Bilan nutritionnel'], ['suivi', 'Consultation de suivi'], ['programme_30', 'Programme 30 jours'], ['programme_60', 'Programme 60 jours'],
@@ -18,8 +19,8 @@ export default function Settings() {
   const upd = (group, key) => (e) => setS({ ...s, [group]: { ...s[group], [key]: e && e.target ? e.target.value : e } });
   return (
     <div className="page">
-      <PageHeader title="Paramètres" actions={!['equipe', 'emails', 'notifications'].includes(tab) ? <Button icon="check" loading={save.busy} onClick={() => save.run()}>Enregistrer</Button> : null} />
-      <Tabs tabs={[['tarifs', 'Tarifs'], ['cabinet', 'Cabinet'], ['paiement', 'Paiement'], ['livraison', 'Livraison & agenda'], ['equipe', 'Équipe'], ['emails', 'E-mails'], ['notifications', 'Notifications']]} value={tab} onChange={setTab} />
+      <PageHeader title="Paramètres" actions={!['equipe', 'emails', 'appareil'].includes(tab) ? <Button icon="check" loading={save.busy} onClick={() => save.run()}>Enregistrer</Button> : null} />
+      <Tabs tabs={[['tarifs', 'Tarifs'], ['cabinet', 'Cabinet'], ['paiement', 'Paiement'], ['livraison', 'Livraison & agenda'], ['equipe', 'Équipe'], ['emails', 'E-mails'], ['appareil', 'Cet appareil']]} value={tab} onChange={setTab} />
       <Async state={state}>
         {() => (s ? (
           <>
@@ -75,7 +76,7 @@ export default function Settings() {
       </Async>
       {tab === 'equipe' ? <Team /> : null}
       {tab === 'emails' ? <Emails /> : null}
-      {tab === 'notifications' ? <PushSettings description="Sur ce téléphone ou cet ordinateur : nouveaux messages de clients, nouveaux rendez-vous, visio qui commence." /> : null}
+      {tab === 'appareil' ? <div className="stack"><PushSettings description="Sur ce téléphone ou cet ordinateur : nouveaux messages de clients, nouveaux rendez-vous, visio qui commence." /><ThemeSettings /></div> : null}
     </div>
   );
 }

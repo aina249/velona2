@@ -37,6 +37,23 @@
   --duration: 240ms;
   --shadow-raised: 0 18px 44px rgba(31, 107, 79, 0.12);
 
+  /* Rôles de couleur de l'application (redéfinis par le mode sombre).
+     En clair, ils reprennent exactement les couleurs de la marque ci-dessus. */
+  --surface: #ffffff; /* cartes, champs, modales */
+  --surface-2: #fbf9f5; /* en-têtes de tableau */
+  --surface-sunken: #efece6; /* pastilles neutres */
+  --green-text: var(--green); /* texte vert sur fond clair */
+  --green-text-strong: var(--green-dark);
+  --terra-text: var(--terra-dark);
+  --terra-text-soft: var(--terra);
+  --inverse: var(--ink); /* fond des toasts */
+  --danger-solid: var(--danger);
+  --warn-solid: var(--warn);
+  --hover: rgba(43, 43, 40, 0.06);
+  --glass-bg: rgba(250, 247, 242, 0.94); /* barres collantes translucides */
+  --glass-surface: rgba(255, 255, 255, 0.9);
+  --card-border: rgba(232, 226, 214, 0.6);
+
   /* Échelle typographique du site public : une taille par rôle. */
   --fs-display: clamp(38px, 5.4vw, 72px); /* titre principal de page (h1) */
   --fs-h2: clamp(30px, 3.8vw, 52px); /* titre de section */
@@ -101,7 +118,7 @@ p {
   margin: 0;
 }
 a {
-  color: var(--green);
+  color: var(--green-text);
 }
 img {
   max-width: 100%;
@@ -156,7 +173,7 @@ button {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--terra-dark);
+  color: var(--terra-text);
   margin-bottom: 4px;
 }
 .lead {
@@ -166,7 +183,7 @@ button {
 .link {
   background: none;
   border: none;
-  color: var(--green);
+  color: var(--green-text);
   font-weight: 600;
   cursor: pointer;
   padding: 0;
@@ -354,9 +371,9 @@ button {
 }
 .btn-outline,
 .btn-secondary {
-  background: var(--white);
+  background: var(--surface);
   border-color: var(--green);
-  color: var(--green);
+  color: var(--green-text);
 }
 .btn-outline:not(:disabled):hover,
 .btn-secondary:not(:disabled):hover {
@@ -368,7 +385,7 @@ button {
   color: var(--ink-2);
 }
 .btn-ghost:not(:disabled):hover {
-  background: rgba(43, 43, 40, 0.06);
+  background: var(--hover);
 }
 .btn-danger {
   background: var(--danger-soft);
@@ -402,7 +419,7 @@ button {
   flex-shrink: 0;
 }
 .icon-btn:hover {
-  background: rgba(43, 43, 40, 0.06);
+  background: var(--hover);
 }
 
 /* Champs */
@@ -424,7 +441,7 @@ button {
   padding: 11px 14px;
   border: 1.5px solid var(--line-2);
   border-radius: var(--radius-sm);
-  background: var(--white);
+  background: var(--surface);
   font: inherit;
   color: var(--ink);
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -453,7 +470,7 @@ textarea.input {
   width: 44px;
   height: 44px;
   padding: 0;
-  color: var(--green);
+  color: var(--green-text);
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -462,7 +479,7 @@ textarea.input {
   transform: translateY(-50%);
 }
 .password-input-toggle:hover:not(:disabled) {
-  color: var(--terra-dark);
+  color: var(--terra-text);
   background: var(--terra-soft);
 }
 .password-input-toggle:focus-visible {
@@ -510,7 +527,7 @@ textarea.input {
   padding: 0 16px;
   border-radius: 999px;
   border: 1.5px solid var(--line-2);
-  background: var(--white);
+  background: var(--surface);
   cursor: pointer;
   font-size: 15px;
   transition: all 0.15s;
@@ -535,7 +552,7 @@ textarea.input {
   height: 44px;
   border-radius: 50%;
   border: 1.5px solid var(--line-2);
-  background: var(--white);
+  background: var(--surface);
   cursor: pointer;
   font-weight: 600;
   transition: all 0.15s;
@@ -548,16 +565,16 @@ textarea.input {
 .scale-label {
   margin-left: 4px;
   font-weight: 600;
-  color: var(--terra-dark);
+  color: var(--terra-text);
 }
 
 /* Cartes et blocs */
 .card {
-  background: var(--white);
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 20px;
   box-shadow: var(--shadow);
-  border: 1px solid rgba(232, 226, 214, 0.6);
+  border: 1px solid var(--card-border);
 }
 .card.nopad {
   padding: 0;
@@ -589,7 +606,7 @@ textarea.input {
 }
 .badge-ok {
   background: var(--green-soft);
-  color: var(--green-dark);
+  color: var(--green-text-strong);
 }
 .badge-info {
   background: var(--info-soft);
@@ -604,7 +621,7 @@ textarea.input {
   color: var(--danger);
 }
 .badge-muted {
-  background: #efece6;
+  background: var(--surface-sunken);
   color: var(--muted);
 }
 .chip {
@@ -616,7 +633,7 @@ textarea.input {
 }
 .chip-warm {
   background: var(--terra-soft);
-  color: var(--terra-dark);
+  color: var(--terra-text);
 }
 .alert {
   display: flex;
@@ -635,11 +652,11 @@ textarea.input {
   color: var(--ink-2);
 }
 .alert-info svg {
-  color: var(--green);
+  color: var(--green-text);
 }
 .alert-ok {
   background: var(--green-soft);
-  color: var(--green-dark);
+  color: var(--green-text-strong);
 }
 .alert-warn {
   background: var(--warn-soft);
@@ -686,7 +703,7 @@ textarea.input {
   height: 60px;
   border-radius: 50%;
   background: var(--green-soft);
-  color: var(--green);
+  color: var(--green-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -717,7 +734,7 @@ textarea.input {
   justify-content: center;
   border-radius: 50%;
   background: var(--green-soft);
-  color: var(--green);
+  color: var(--green-text);
   font-weight: 700;
   object-fit: cover;
   flex-shrink: 0;
@@ -744,7 +761,7 @@ textarea.input {
   gap: 6px;
 }
 .tab:hover {
-  background: rgba(43, 43, 40, 0.05);
+  background: var(--hover);
 }
 .tab.on {
   background: var(--green);
@@ -759,25 +776,25 @@ textarea.input {
   min-width: 20px;
 }
 .tab.on .tab-count {
-  background: #fff;
-  color: var(--green);
+  background: var(--surface);
+  color: var(--green-text);
 }
 .stat {
   display: flex;
   gap: 14px;
   align-items: flex-start;
-  background: var(--white);
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 18px;
   box-shadow: var(--shadow);
-  border: 1px solid rgba(232, 226, 214, 0.6);
+  border: 1px solid var(--card-border);
 }
 .stat-icon {
   width: 46px;
   height: 46px;
   border-radius: 14px;
   background: var(--green-soft);
-  color: var(--green);
+  color: var(--green-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -785,7 +802,7 @@ textarea.input {
 }
 .stat-terra .stat-icon {
   background: var(--terra-soft);
-  color: var(--terra-dark);
+  color: var(--terra-text);
 }
 .stat-label {
   font-size: 14px;
@@ -826,7 +843,7 @@ textarea.input {
   height: 38px;
   border-radius: 12px;
   background: var(--green-pale);
-  color: var(--green);
+  color: var(--green-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -878,7 +895,7 @@ textarea.input {
   font-size: 13px;
   color: var(--muted);
   font-weight: 600;
-  background: #fbf9f5;
+  background: var(--surface-2);
 }
 .table tbody tr:hover {
   background: var(--green-pale);
@@ -907,7 +924,7 @@ textarea.input {
   backdrop-filter: blur(5px);
 }
 .modal {
-  background: var(--white);
+  background: var(--surface);
   width: 100%;
   max-width: 520px;
   max-height: 92vh;
@@ -965,7 +982,7 @@ textarea.input {
   align-items: center;
   padding: 13px 16px;
   border-radius: 14px;
-  background: var(--ink);
+  background: var(--inverse);
   color: #fff;
   font-weight: 500;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
@@ -975,7 +992,7 @@ textarea.input {
   color: #8fd3b0;
 }
 .toast-danger {
-  background: var(--danger);
+  background: var(--danger-solid);
 }
 
 /* Pages d'accès */
@@ -1006,7 +1023,7 @@ textarea.input {
 .auth-card {
   width: 100%;
   max-width: 460px;
-  background: var(--white);
+  background: var(--surface);
   border-radius: 28px;
   padding: 32px 26px;
   box-shadow: 0 20px 60px rgba(31, 107, 79, 0.12);
@@ -1069,7 +1086,7 @@ textarea.input {
 }
 .test-intro h1 {
   font-size: 46px;
-  color: var(--green);
+  color: var(--green-text);
 }
 .test-q {
   max-width: 680px;
@@ -1086,7 +1103,7 @@ textarea.input {
 }
 .test-q h2 {
   font-size: 30px;
-  color: var(--green);
+  color: var(--green-text);
   margin-bottom: 24px;
 }
 .options {
@@ -1102,7 +1119,7 @@ textarea.input {
   padding: 10px 16px;
   border-radius: 16px;
   border: 2px solid var(--line);
-  background: var(--white);
+  background: var(--surface);
   text-align: left;
   cursor: pointer;
   font-size: 17px;
@@ -1123,7 +1140,7 @@ textarea.input {
   height: 36px;
   border-radius: 50%;
   background: var(--green-soft);
-  color: var(--green);
+  color: var(--green-text);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -1161,7 +1178,7 @@ textarea.input {
   font-family: var(--font-head);
   font-size: 54px;
   line-height: 1;
-  color: var(--green);
+  color: var(--green-text);
 }
 .score-ring-text span {
   color: var(--muted);
@@ -1169,7 +1186,7 @@ textarea.input {
 .tip-row {
   display: flex;
   gap: 14px;
-  background: var(--white);
+  background: var(--surface);
   border-radius: 18px;
   padding: 16px 18px;
   box-shadow: var(--shadow);
@@ -1179,7 +1196,7 @@ textarea.input {
   height: 38px;
   border-radius: 50%;
   background: var(--terra-soft);
-  color: var(--terra-dark);
+  color: var(--terra-text);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -1200,7 +1217,7 @@ textarea.input {
   align-items: center;
   justify-content: space-between;
   padding: 10px 18px;
-  background: rgba(250, 247, 242, 0.94);
+  background: var(--glass-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
@@ -1238,7 +1255,7 @@ textarea.input {
   z-index: 30;
   display: flex;
   justify-content: space-around;
-  background: var(--white);
+  background: var(--surface);
   border-top: 1px solid var(--line);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 }
@@ -1258,7 +1275,7 @@ textarea.input {
   border-radius: 14px;
 }
 .bottom-nav a.on {
-  color: var(--green);
+  color: var(--green-text);
 }
 .bottom-nav a.on svg {
   animation: pop 0.3s ease both;
@@ -1309,7 +1326,7 @@ textarea.input {
 }
 .hello h1 {
   font-size: 32px;
-  color: var(--green);
+  color: var(--green-text);
 }
 .cta-card {
   display: flex;
@@ -1352,7 +1369,7 @@ textarea.input {
   height: 50px;
   border-radius: 50%;
   background: var(--green-soft);
-  color: var(--green);
+  color: var(--green-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1362,14 +1379,14 @@ textarea.input {
   font-family: var(--font-head);
   font-size: 22px;
   font-weight: 600;
-  color: var(--green);
+  color: var(--green-text);
 }
 .welcome-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
   align-items: flex-start;
-  background: linear-gradient(135deg, var(--white), var(--green-pale));
+  background: linear-gradient(135deg, var(--surface), var(--green-pale));
 }
 .tile {
   display: flex;
@@ -1377,19 +1394,19 @@ textarea.input {
   gap: 6px;
   padding: 18px;
   border-radius: var(--radius);
-  background: var(--white);
+  background: var(--surface);
   box-shadow: var(--shadow);
   text-decoration: none;
   color: var(--ink);
   transition: transform 0.15s, box-shadow 0.15s;
-  border: 1px solid rgba(232, 226, 214, 0.6);
+  border: 1px solid var(--card-border);
 }
 .tile:hover {
   transform: translateY(-3px);
   box-shadow: 0 16px 34px rgba(31, 107, 79, 0.12);
 }
 .tile > svg {
-  color: var(--terra);
+  color: var(--terra-text-soft);
 }
 .kpi-row {
   display: flex;
@@ -1410,7 +1427,7 @@ textarea.input {
 .review-note {
   margin-top: 6px;
   font-size: 14px;
-  color: var(--green-dark);
+  color: var(--green-text-strong);
   background: var(--green-pale);
   padding: 8px 10px;
   border-radius: 10px;
@@ -1432,7 +1449,7 @@ textarea.input {
 }
 .upload:hover {
   border-color: var(--green);
-  color: var(--green);
+  color: var(--green-text);
 }
 .upload input {
   position: absolute;
@@ -1452,7 +1469,7 @@ textarea.input {
   position: absolute;
   top: 6px;
   right: 6px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--glass-surface);
 }
 .center-page {
   min-height: 60vh;
@@ -1500,7 +1517,7 @@ textarea.input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--white);
+  background: var(--surface);
   border-radius: 999px;
   padding: 4px;
   box-shadow: var(--shadow);
@@ -1514,7 +1531,7 @@ textarea.input {
   min-height: 48px;
   border-radius: 14px;
   border: none;
-  background: var(--white);
+  background: var(--surface);
   font-weight: 600;
   cursor: pointer;
   position: relative;
@@ -1536,7 +1553,7 @@ textarea.input {
   background: var(--terra);
 }
 .meal-card {
-  background: var(--white);
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 18px;
   box-shadow: var(--shadow);
@@ -1550,7 +1567,7 @@ textarea.input {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--green);
+  color: var(--green-text);
 }
 .meal-card:has(.slot-petit-dejeuner),
 .meal-card:has(.slot-collation) {
@@ -1558,7 +1575,7 @@ textarea.input {
 }
 .slot-petit-dejeuner,
 .slot-collation {
-  color: var(--terra-dark);
+  color: var(--terra-text);
 }
 .tags {
   display: flex;
@@ -1570,7 +1587,7 @@ textarea.input {
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--green-pale);
-  color: var(--green-dark);
+  color: var(--green-text-strong);
   font-weight: 600;
 }
 .formulas {
@@ -1586,7 +1603,7 @@ textarea.input {
   padding: 18px;
   border-radius: var(--radius);
   border: 2px solid var(--line);
-  background: var(--white);
+  background: var(--surface);
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -1602,11 +1619,11 @@ textarea.input {
   font-family: var(--font-head);
   font-size: 22px;
   font-weight: 700;
-  color: var(--green);
+  color: var(--green-text);
 }
 .formula-price {
   font-weight: 600;
-  color: var(--terra-dark);
+  color: var(--terra-text);
   font-size: 14px;
 }
 .formula-current {
@@ -1633,7 +1650,7 @@ textarea.input {
   padding: 8px 6px;
   border-radius: 16px;
   border: 1.5px solid var(--line-2);
-  background: var(--white);
+  background: var(--surface);
   cursor: pointer;
   font-size: 13px;
   text-transform: capitalize;
@@ -1657,7 +1674,7 @@ textarea.input {
   min-height: 46px;
   border-radius: 12px;
   border: 1.5px solid var(--line-2);
-  background: var(--white);
+  background: var(--surface);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
@@ -1741,7 +1758,7 @@ textarea.input {
   max-width: 82%;
   padding: 10px 14px;
   border-radius: 18px 18px 18px 6px;
-  background: var(--white);
+  background: var(--surface);
   box-shadow: var(--shadow);
   align-self: flex-start;
   display: flex;
@@ -1815,7 +1832,7 @@ textarea.input {
   height: 24px;
   border-radius: 50%;
   border: none;
-  background: var(--ink);
+  background: var(--inverse);
   color: #fff;
   cursor: pointer;
   display: inline-flex;
@@ -1870,7 +1887,7 @@ textarea.input {
 .meal-schedule-label {
   font-weight: 600;
   font-size: 14px;
-  color: var(--green);
+  color: var(--green-text);
 }
 @media (max-width: 600px) {
   .meal-schedule-row {
@@ -2014,7 +2031,7 @@ textarea.input {
 .sidebar {
   width: 260px;
   flex-shrink: 0;
-  background: var(--white);
+  background: var(--surface);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -2054,7 +2071,7 @@ textarea.input {
 }
 .side-link:hover {
   background: var(--green-pale);
-  color: var(--green);
+  color: var(--green-text);
 }
 .side-link.on {
   background: var(--green);
@@ -2116,7 +2133,7 @@ textarea.input {
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    background: var(--white);
+    background: var(--surface);
     border-bottom: 1px solid var(--line);
     position: sticky;
     top: 0;
@@ -2153,7 +2170,7 @@ textarea.input {
   padding: 6px 8px;
   border-radius: 10px;
   background: var(--terra-soft);
-  color: var(--terra-dark);
+  color: var(--terra-text);
   font-weight: 700;
   font-family: var(--font-head);
 }
@@ -2168,7 +2185,7 @@ textarea.input {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--white);
+  background: var(--surface);
   border: 1.5px solid var(--line-2);
   border-radius: 999px;
   padding: 0 16px;
@@ -2277,7 +2294,7 @@ textarea.input {
   padding: 0 14px;
   border-radius: var(--radius-sm);
   background: var(--green-pale);
-  color: var(--green);
+  color: var(--green-text);
   font-family: var(--font-head);
   font-size: 20px;
 }
@@ -2313,7 +2330,7 @@ textarea.input {
 }
 .planner th[scope="row"] span {
   display: block;
-  color: var(--green);
+  color: var(--green-text);
 }
 .planner td {
   padding: 6px 4px;
@@ -2388,7 +2405,7 @@ textarea.input {
   flex-direction: column;
   gap: 6px;
   padding: 16px;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   cursor: pointer;
@@ -2455,7 +2472,7 @@ textarea.input {
   justify-content: space-between;
   align-items: center;
   padding: 10px 18px;
-  background: var(--white);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
@@ -2520,7 +2537,7 @@ textarea.input {
   justify-content: center;
 }
 .prod-item.warn .prod-n {
-  background: var(--warn);
+  background: var(--warn-solid);
 }
 .allergy {
   margin-top: 4px;
@@ -2540,7 +2557,7 @@ textarea.input {
   border: 1.5px dashed var(--line-2);
   border-radius: 12px;
   padding: 12px;
-  background: var(--white);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -2555,7 +2572,7 @@ textarea.input {
   font-family: var(--font-head);
   font-size: 17px;
   font-weight: 600;
-  color: var(--green);
+  color: var(--green-text);
 }
 @media print {
   .no-print,
@@ -2570,7 +2587,7 @@ textarea.input {
     display: block;
   }
   body {
-    background: #fff;
+    background: var(--surface);
   }
   .card {
     box-shadow: none;
@@ -2596,7 +2613,7 @@ textarea.input {
   }
 }
 .sticky-actions {
-  background: rgba(250, 247, 242, 0.96);
+  background: var(--glass-bg);
   backdrop-filter: blur(6px);
   padding: 10px 12px;
   border-radius: 18px;
@@ -2632,13 +2649,13 @@ textarea.input {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--terra-dark);
+  color: var(--terra-text);
   margin-bottom: 12px;
 }
 .vac-h1 {
   font-size: 42px;
   font-weight: 700;
-  color: var(--green);
+  color: var(--green-text);
   margin-bottom: 16px;
   line-height: 1.2;
 }
@@ -2698,7 +2715,7 @@ textarea.input {
   height: 48px;
   border-radius: 14px;
   background: var(--green-soft);
-  color: var(--green);
+  color: var(--green-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2721,11 +2738,11 @@ textarea.input {
   padding: 0 24px 32px;
 }
 .vac-card {
-  background: var(--white);
+  background: var(--surface);
   border-radius: var(--radius);
   padding: 32px;
   box-shadow: var(--shadow);
-  border: 1px solid rgba(232, 226, 214, 0.6);
+  border: 1px solid var(--card-border);
   text-align: center;
 }
 .vac-card .vac-eyebrow {
@@ -2734,7 +2751,7 @@ textarea.input {
 .vac-card .vac-h2 {
   font-size: 28px;
   font-weight: 600;
-  color: var(--green);
+  color: var(--green-text);
   margin-bottom: 12px;
   line-height: 1.3;
 }
@@ -2774,7 +2791,7 @@ textarea.input {
 .vac-final-text .vac-h2 {
   font-size: 28px;
   font-weight: 600;
-  color: var(--green);
+  color: var(--green-text);
   margin-bottom: 8px;
 }
 .vac-final-text .vac-muted {
@@ -2811,6 +2828,54 @@ textarea.input {
   }
   .vac-h1 {
     font-size: 32px;
+  }
+}
+
+/* ---------- Mode sombre (espace client, cockpit, cuisine) ----------
+   Activé par l'attribut data-theme posé par lib/theme.js, uniquement dans
+   l'application : le site vitrine reste clair. Jamais à l'impression
+   (étiquettes, factures). Contrastes vérifiés AA sur --surface. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --cream: #121614; /* fond de page */
+    --surface: #1b201d;
+    --surface-2: #202622;
+    --surface-sunken: #2a312c;
+    --ink: #ecebe6;
+    --ink-2: #cdcac2;
+    --muted: #a39f96;
+    --line: #2c332e;
+    --line-2: #3a423c;
+    --green-soft: #1d3429;
+    --green-pale: #17221c;
+    --green-text: #82d1aa;
+    --green-text-strong: #a7e1c3;
+    --terra-soft: #3b2519;
+    --terra-text: #f2a47f;
+    --terra-text-soft: #ee9a73;
+    --info: #94bff2;
+    --info-soft: #16263a;
+    --warn: #e9bd62;
+    --warn-soft: #30260f;
+    --danger: #f39087;
+    --danger-soft: #3a1c19;
+    --danger-solid: #b3261e;
+    --warn-solid: #8a5a00;
+    --inverse: #333b36;
+    --hover: rgba(255, 255, 255, 0.06);
+    --glass-bg: rgba(18, 22, 20, 0.92);
+    --glass-surface: rgba(27, 32, 29, 0.9);
+    --card-border: #2a312c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+    --shadow-raised: 0 18px 44px rgba(0, 0, 0, 0.4);
+  }
+  :root[data-theme="dark"] body {
+    background: var(--cream);
+  }
+  /* Logo « Vélona » vert foncé : éclairci pour rester lisible sur fond sombre */
+  :root[data-theme="dark"] img[src="/wordmark.png"] {
+    filter: brightness(1.9) saturate(0.85);
   }
 }
 
@@ -6152,3 +6217,4 @@ textarea.input {
     justify-content: flex-end;
   }
 }
+

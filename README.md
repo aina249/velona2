@@ -135,11 +135,18 @@ Le flux ne conserve aucun jeton des fournisseurs. Il ouvre une session Vélona
 uniquement pour un compte client déjà créé avec la même adresse e-mail, afin de
 préserver le recueil de consentement effectué à l'inscription.
 
+### Mode sombre
+
+L'espace client, le cockpit et la cuisine ont un mode sombre : « Automatique »
+(suit le téléphone), « Clair » ou « Sombre », dans Profil → Affichage ou
+Paramètres → Cet appareil. Le choix est propre à chaque appareil. Le site
+vitrine et les pages de connexion restent clairs ; l'impression aussi.
+
 ### Notifications push
 
 Les clients et Annick peuvent recevoir des notifications sur leur téléphone ou
 leur ordinateur (Profil → Notifications pour les clients, Paramètres →
-Notifications dans le cockpit). L'envoi est écrit en Node pur (chiffrement
+Cet appareil dans le cockpit). L'envoi est écrit en Node pur (chiffrement
 RFC 8291, authentification VAPID RFC 8292) : aucun service tiers à payer.
 
 1. Générez les clés une seule fois : `cd server && npm run push:keys`.

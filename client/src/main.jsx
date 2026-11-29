@@ -9,6 +9,7 @@ import {
 } from "./lib/router";
 import { AuthProvider, useAuth, homeFor } from "./lib/auth";
 import { ToastProvider, Loading } from "./ui/kit";
+import { applyTheme, useThemeSync } from "./lib/theme";
 import { Icon } from "./ui/icons";
 import { Login, Register, ForcePassword, ForgotPassword, ResetPassword } from "./pages/public/Auth";
 import Test from "./pages/public/Test";
@@ -27,6 +28,9 @@ import Chat from "./pages/shared/Chat";
 import Visio from "./pages/shared/Visio";
 import "./styles.css";
 import "./styles/public-polish.css";
+
+// Avant le premier rendu : évite un flash clair à l'ouverture en mode sombre
+applyTheme();
 
 // Cockpit et cuisine chargés à la demande (allège l'appli client)
 const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
@@ -128,6 +132,7 @@ function ClientShell() {
 function Root() {
   const { user } = useAuth();
   const { path } = useRoute();
+  useThemeSync(path);
   useEffect(() => {
     if (user === undefined) return;
 
