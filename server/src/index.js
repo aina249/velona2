@@ -14,6 +14,7 @@ require('./routes/client')(router);
 require('./routes/admin')(router);
 require('./routes/kitchen')(router);
 require('./routes/push')(router);
+require('./routes/events')(router);
 router.get('/api/health', async () => { await db.query('SELECT 1'); return { ok: true }; });
 
 const handler = createHandler({

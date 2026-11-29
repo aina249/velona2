@@ -10,6 +10,8 @@ import {
 import { AuthProvider, useAuth, homeFor } from "./lib/auth";
 import { ToastProvider, Loading } from "./ui/kit";
 import { applyTheme, useThemeSync } from "./lib/theme";
+import { startLive, stopLive } from "./lib/live";
+import { useUnread } from "./lib/unread";
 import { Icon } from "./ui/icons";
 import { Login, Register, ForcePassword, ForgotPassword, ResetPassword } from "./pages/public/Auth";
 import Test from "./pages/public/Test";
@@ -89,6 +91,11 @@ function ClientShell() {
   const route = CLIENT_ROUTES.find(([p]) => matchPath(p, path));
   const Page = route ? route[1] : Home;
   const active = (p) => (p === "/app" ? path === "/app" : path.startsWith(p));
+  const unread = useUnread("client");
+  const badge = (p) =>
+    p === "/app/messages" && unread ? (
+      <span className="nav-badge" aria-label={`${unread} non lu${unread > 1 ? "s" : ""}`}>{unread > 9 ? "9+" : unread}</span>
+    ) : null;
   return (
     <div className="client-shell">
       <header className="client-top">
@@ -105,6 +112,7 @@ function ClientShell() {
               aria-current={active(p) ? "page" : undefined}
             >
               {label}
+              {badge(p)}
             </Link>
           ))}
         </nav>
@@ -122,6 +130,7 @@ function ClientShell() {
           >
             <Icon name={icon} size={22} />
             <span>{label}</span>
+            {badge(p)}
           </Link>
         ))}
       </nav>
@@ -133,6 +142,13 @@ function Root() {
   const { user } = useAuth();
   const { path } = useRoute();
   useThemeSync(path);
+  // Temps réel (messagerie) pour les clients et Annick, coupé à la déconnexion
+  const liveUser = user && (user.role === "client" || user.role === "admin") ? user.id : null;
+  useEffect(() => {
+    if (!liveUser) return undefined;
+    startLive();
+    return stopLive;
+  }, [liveUser]);
   useEffect(() => {
     if (user === undefined) return;
 

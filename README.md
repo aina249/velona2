@@ -142,6 +142,22 @@ L'espace client, le cockpit et la cuisine ont un mode sombre : « Automatique »
 Paramètres → Cet appareil. Le choix est propre à chaque appareil. Le site
 vitrine et les pages de connexion restent clairs ; l'impression aussi.
 
+### Messagerie en temps réel
+
+Les messages arrivent instantanément des deux côtés, avec l'indicateur « en
+train d'écrire », l'accusé « Vu à … » et la pastille de non-lus dans la
+navigation. Le serveur pousse de simples signaux par Server-Sent Events
+(`/api/events`, Node pur) : ils ne contiennent jamais le texte des messages,
+que l'interface va chercher par l'API habituelle. Si la connexion temps réel
+est coupée, l'application revient d'elle-même au rechargement périodique.
+
+- Caddy n'a besoin d'aucun réglage. Derrière Nginx, l'en-tête
+  `X-Accel-Buffering: no` est envoyé ; garder `proxy_read_timeout` ≥ 60 s.
+- Les connexions sont gardées en mémoire : lancer **un seul** processus Node
+  (c'est le cas avec systemd ou Docker tels que décrits ici).
+- Une session révoquée (déconnexion, mot de passe changé) coupe le flux en
+  moins de 30 secondes.
+
 ### Notifications push
 
 Les clients et Annick peuvent recevoir des notifications sur leur téléphone ou
@@ -239,7 +255,7 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ```bash
 cd server && npm start &      # sur une base de démonstration
-npm test                      # 37 tests : sécurité, inscription, mot de passe oublié, notifications push, check-in, rendez-vous, visio, factures, menus, cuisine
+npm test                      # 39 tests : sécurité, inscription, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous, visio, factures, menus, cuisine
 npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
 npm run test:push             # 5 tests unitaires du push (dont le vecteur officiel RFC 8291)
 ```

@@ -6,7 +6,7 @@ const BASE = process.env.BASE || 'http://localhost:3000';
 
 function agent() {
   let cookie = '';
-  return async function call(method, path, body) {
+  const call = async function (method, path, body) {
     const res = await fetch(BASE + path, {
       method,
       headers: { 'Content-Type': 'application/json', 'X-Velona': '1', cookie },
@@ -17,6 +17,8 @@ function agent() {
     const data = await res.json().catch(() => ({}));
     return { status: res.status, data };
   };
+  call.cookie = () => cookie; // pour ouvrir un flux d'événements avec la même session
+  return call;
 }
 
 const results = [];
@@ -179,6 +181,41 @@ async function test(name, fn) {
   await test('Changement de mot de passe', async () => {
     const r = await client('POST', '/api/auth/password', { current: 'motdepasse123', next: 'nouveau-mdp-456' }); assert.strictEqual(r.status, 200);
     const me = await client('GET', '/api/auth/me'); assert.ok(me.data.user, 'la session courante reste active');
+  });
+  await test('Temps réel : flux refusé sans connexion', async () => {
+    const r = await fetch(BASE + '/api/events', { headers: { 'X-Velona': '1' } });
+    assert.strictEqual(r.status, 401);
+  });
+  await test('Temps réel : nouveau message, « en train d’écrire », sans contenu dans les événements', async () => {
+    // Le cookie de session du client est lu via un appel authentifié de l'agent
+    const me = await client('GET', '/api/auth/me'); assert.ok(me.data.user);
+    const cookie = client.cookie();
+    const ctrl = new AbortController();
+    const res = await fetch(BASE + '/api/events', { headers: { cookie }, signal: ctrl.signal });
+    assert.strictEqual(res.status, 200); assert.match(res.headers.get('content-type'), /text\/event-stream/);
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    const waitFor = async (name, ms = 3000) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        const m = new RegExp(`event: ${name}\\ndata: (.*)\\n\\n`).exec(buf);
+        if (m) { buf = buf.slice(m.index + m[0].length); return JSON.parse(m[1]); }
+        const chunk = await Promise.race([reader.read(), new Promise((r) => setTimeout(() => r({ timeout: true }), end - Date.now()))]);
+        if (chunk.timeout || chunk.done) break;
+        buf += dec.decode(chunk.value, { stream: true });
+      }
+      throw new Error(`événement « ${name} » non reçu`);
+    };
+    await waitFor('ready');
+    const sent = await client('POST', '/api/me/messages', { body: 'Message confidentiel temps réel' });
+    const ev = await waitFor('message');
+    assert.strictEqual(ev.id, sent.data.id); assert.strictEqual(ev.client_id, clientId);
+    assert.ok(!JSON.stringify(ev).includes('confidentiel'), 'aucun contenu dans l’événement');
+    await client('POST', '/api/me/typing');
+    assert.strictEqual((await waitFor('typing')).who, 'client');
+    const inc = await client('GET', `/api/me/messages?after=${sent.data.id - 1}`);
+    assert.ok(inc.data.messages.length >= 1 && inc.data.messages.every((m) => m.id >= sent.data.id), 'chargement incrémental');
+    const unread = await client('GET', '/api/me/messages/unread'); assert.strictEqual(unread.data.unread, 0);
+    ctrl.abort();
   });
   await test('Notifications push : configuration publique, abonnement réservé aux comptes', async () => {
     const c = await anon('GET', '/api/push/config'); assert.strictEqual(c.status, 200);

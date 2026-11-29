@@ -11,6 +11,7 @@ import Meals from './Meals';
 import Invoices from './Invoices';
 import Settings from './Settings';
 import Visio from '../shared/Visio';
+import { useUnread } from '../../lib/unread';
 
 const AdminVisio = ({ params }) => <Visio id={params.id} admin />;
 
@@ -33,6 +34,7 @@ export default function AdminApp() {
   let Page = Dashboard; let params = {};
   for (const [p, C] of ROUTES) { const m = matchPath(p, path); if (m) { Page = C; params = m; break; } }
   const active = (p) => (p === '/cockpit' ? path === '/cockpit' : path.startsWith(p));
+  const unread = useUnread('admin');
   return (
     <div className={`admin-shell ${open ? 'nav-open' : ''}`}>
       <aside className="sidebar" aria-label="Menu du cockpit">
@@ -41,6 +43,7 @@ export default function AdminApp() {
           {NAV.map(([p, icon, label]) => (
             <Link key={p} to={p} onClick={() => setOpen(false)} className={`side-link ${active(p) ? 'on' : ''}`} aria-current={active(p) ? 'page' : undefined}>
               <Icon name={icon} size={20} /><span>{label}</span>
+              {p === '/cockpit/messages' && unread ? <span className="nav-badge" aria-label={`${unread} non lu${unread > 1 ? 's' : ''}`}>{unread > 99 ? '99+' : unread}</span> : null}
             </Link>
           ))}
         </nav>

@@ -7,6 +7,7 @@ const { cleanProfile, updateProfile, progress, menuWithMeals } = require('./clie
 const { notify } = require('../lib/mailer');
 const video = require('../lib/video');
 const { push } = require('../lib/push');
+const messages = require('../lib/messages');
 
 // Contenu volontairement général : la notification peut s'afficher sur un écran verrouillé
 const PUSH_MESSAGE = { title: 'Nouveau message d\'Annick', body: 'Touchez pour lire le message dans votre espace Vélona.', url: '/app/messages', tag: 'messages' };
@@ -245,7 +246,7 @@ module.exports = (r) => {
     const c = await db.one('UPDATE checkins SET reviewed_at = now(), review_note = $1 WHERE id = $2 RETURNING *', [note, v.id(req.params.id)]);
     if (!c) throw new HttpError(404, 'Check-in introuvable');
     if (note && req.body.send_message !== false) {
-      await db.query('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3)', [c.client_id, req.user.id, note]);
+      messages.created(await db.one('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3) RETURNING *', [c.client_id, req.user.id, note]));
       push(c.client_id, PUSH_MESSAGE);
     }
     return c;
@@ -395,8 +396,7 @@ module.exports = (r) => {
   }));
   r.get('/api/admin/clients/:id/messages', admin, async (req) => {
     const id = v.id(req.params.id);
-    await db.query('UPDATE messages SET read_at = now() WHERE client_id = $1 AND sender_id = $1 AND read_at IS NULL', [id]);
-    return { messages: await db.many(`SELECT m.*, (m.sender_id IS DISTINCT FROM m.client_id) AS mine FROM messages m WHERE client_id = $1 ORDER BY created_at LIMIT 500`, [id]) };
+    return { messages: await messages.list(id, 'admin', v.int(req.query.after, 'après', { min: 0 })) };
   });
   r.post('/api/admin/clients/:id/messages', admin, async (req) => {
     const id = v.id(req.params.id);
@@ -404,6 +404,7 @@ module.exports = (r) => {
     const body = v.str(req.body.body, 'message', { required: !req.body.photo, max: 4000 }) || '';
     const photo = savePhoto(req.body.photo);
     const m = await db.one('INSERT INTO messages (client_id, sender_id, body, photo) VALUES ($1, $2, $3, $4) RETURNING *', [id, req.user.id, body, photo]);
+    messages.created(m);
     push(id, PUSH_MESSAGE);
     notify(u.email, 'Nouveau message d\'Annick', `Bonjour ${u.first_name},\n\nAnnick vous a écrit. Lisez son message dans votre espace Vélona : ${config.appUrl}/app/messages`);
     return m;
@@ -440,8 +441,8 @@ module.exports = (r) => {
   r.post('/api/admin/invoices/:id/reject', admin, async (req) => {
     const inv = await db.one(`UPDATE invoices SET status = 'en_attente', declared_at = NULL WHERE id = $1 AND status = 'declaree' RETURNING *`, [v.id(req.params.id)]);
     if (!inv) throw new HttpError(400, 'Rien à rejeter');
-    await db.query('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3)', [inv.client_id, req.user.id,
-      `Je n'ai pas retrouvé votre paiement pour la facture ${inv.number}. Pouvez-vous vérifier la référence et la renvoyer ? Merci !`]);
+    messages.created(await db.one('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3) RETURNING *', [inv.client_id, req.user.id,
+      `Je n'ai pas retrouvé votre paiement pour la facture ${inv.number}. Pouvez-vous vérifier la référence et la renvoyer ? Merci !`]));
     push(inv.client_id, PUSH_MESSAGE);
     return inv;
   });

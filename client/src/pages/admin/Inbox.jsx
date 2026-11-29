@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useLive } from '../../lib/live';
+import { get } from '../../lib/api';
 import { navigate, useRoute } from '../../lib/router';
 import { useLoad, fmtDate, fmtDateTime, relDays, num } from '../../lib/util';
 import { Async, Avatar, Badge, Button, Card, Empty, PageHeader, Tabs } from '../../ui/kit';
@@ -44,6 +46,10 @@ export function Checkins() {
 export function Conversations() {
   const { query } = useRoute();
   const state = useLoad('/admin/conversations');
+  // Liste mise à jour en direct (nouveau message, conversation lue), sans écran de chargement
+  const silentReload = () => get('/admin/conversations').then((d) => state.setData(d)).catch(() => {});
+  useLive('message', silentReload);
+  useLive('read', silentReload);
   const selected = query.client ? parseInt(query.client, 10) : null;
   return (
     <div className="page">

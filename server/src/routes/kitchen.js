@@ -4,6 +4,7 @@ const path = require('path');
 const { db, v, config, todayLocal, mondayOf, addDays } = require('../lib/core');
 const { HttpError } = require('../lib/http');
 const { push } = require('../lib/push');
+const messages = require('../lib/messages');
 const { requireAuth } = require('../lib/auth');
 const { generateOrders, shoppingList, FORMULAS } = require('../lib/domain');
 
@@ -45,8 +46,8 @@ module.exports = (r) => {
     const row = await db.one('UPDATE meal_orders SET status = $1, incident_note = $2, updated_at = now() WHERE id = $3 RETURNING *', [status, note, v.id(req.params.id)]);
     if (!row) throw new HttpError(404, 'Commande introuvable');
     if (status === 'incident') {
-      await db.query('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3)', [row.client_id, req.user.id,
-        `Un incident est survenu sur votre livraison du ${row.delivery_date.split('-').reverse().join('/')} : ${note}. Nous revenons vers vous très vite.`]);
+      messages.created(await db.one('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3) RETURNING *', [row.client_id, req.user.id,
+        `Un incident est survenu sur votre livraison du ${row.delivery_date.split('-').reverse().join('/')} : ${note}. Nous revenons vers vous très vite.`]));
       push(row.client_id, { title: 'Information sur votre livraison', body: 'Un message vous attend dans votre espace Vélona.', url: '/app/messages', tag: 'messages' });
     }
     return row;
