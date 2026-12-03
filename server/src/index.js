@@ -29,8 +29,6 @@ const handler = createHandler({
 async function reminders() {
   const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: config.timezone, dateStyle: 'full', timeStyle: 'short' });
   await db.query(`DELETE FROM password_resets WHERE expires_at < now() - interval '1 day'`);
-  const purged = await require('./lib/access').purgeAbandoned();
-  if (purged.length) console.log(`[ménage] ${purged.length} compte(s) jamais confirmé(s) et inactif(s) depuis 6 mois supprimé(s)`);
   const appts = await db.many(`UPDATE appointments a SET reminder_sent = true FROM users u
     WHERE u.id = a.client_id AND a.status = 'confirme' AND NOT a.reminder_sent AND a.starts_at BETWEEN now() + interval '12 hours' AND now() + interval '30 hours'
     RETURNING a.id, a.starts_at, a.format, u.id AS user_id, u.email, u.first_name`);

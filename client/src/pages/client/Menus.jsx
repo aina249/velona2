@@ -3,8 +3,6 @@ import { put } from '../../lib/api';
 import { useLoad, todayStr, mondayOf, addDays, fmtShort, fmtDay, DAYS, SLOTS, FORMULA_LABELS, FORMULA_DESC, ORDER_STATUS, mga, slotLabel } from '../../lib/util';
 import { Async, Button, Card, Empty, Field, Input, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice, Badge } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
-import { useAuth } from '../../lib/auth';
-import { ProgramLocked } from './Parcours';
 import { MapFrame, parseCoords, hasCoords, coordsText, directionsUrl, getPosition, geoErrorMessage, farFromTana } from '../../ui/map';
 
 export function MenuWeek({ items, day, setDay }) {
@@ -39,7 +37,6 @@ export default function Menus() {
   const today = (new Date(todayStr() + 'T00:00:00Z').getUTCDay() + 6) % 7;
   const [day, setDay] = useState(week === mondayOf(todayStr()) ? today : 0);
   const state = useLoad('/me/menu?week=' + week);
-  const { user } = useAuth();
   return (
     <div className="page">
       <PageHeader title="Mes menus" subtitle="Préparés par Annick selon votre programme" />
@@ -55,14 +52,13 @@ export default function Menus() {
             <MenuWeek items={d.items} day={day} setDay={setDay} />
             <a className="btn btn-secondary block" href={`/api/me/menu/pdf?week=${week}`} download><Icon name="download" size={18} /> Télécharger la semaine en PDF</a>
           </div>
-        ) : user.stage !== 'actif' ? <ProgramLocked what="menus" /> : <Empty icon="menu" title="Pas encore de menu cette semaine">Annick prépare vos menus après votre bilan. Ils apparaîtront ici.</Empty>)}
+        ) : <Empty icon="menu" title="Pas encore de menu cette semaine">Annick prépare vos menus après votre bilan. Ils apparaîtront ici.</Empty>)}
       </Async>
     </div>
   );
 }
 
 export function Repas() {
-  const { user } = useAuth();
   const state = useLoad('/me/meals');
   const [f, setF] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -87,7 +83,6 @@ export function Repas() {
       <Async state={state}>
         {(d) => {
           if (!f) return null;
-          if (user.stage !== 'actif') return <ProgramLocked what="meals" />;
           const s = d.subscription;
           const days = d.delivery.days.length ? d.delivery.days : ['lundi', 'jeudi'];
           const upcoming = d.orders.filter((o) => o.delivery_date >= todayStr());

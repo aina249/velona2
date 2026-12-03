@@ -61,49 +61,6 @@ async function test(name, fn) {
   await test('Session client', async () => {
     const r = await client('GET', '/api/auth/me'); assert.strictEqual(r.data.user.role, 'client');
   });
-  await test('Prospect : accès limité tant qu’il n’a pas de programme', async () => {
-    const me = await client('GET', '/api/auth/me');
-    assert.strictEqual(me.data.user.stage, 'prospect'); assert.strictEqual(me.data.user.email_verified, false);
-    const ck = await client('POST', '/api/me/checkins', { weight: 70 });
-    assert.strictEqual(ck.status, 403); assert.strictEqual(ck.data.details.code, 'programme_requis');
-    const meals = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi'], address: 'Lot test', quartier: 'Ivandry' });
-    assert.strictEqual(meals.status, 403, 'pas d’abonnement repas sans programme');
-    const slots = await client('GET', '/api/me/appointments');
-    const b = await client('POST', '/api/me/appointments', { starts_at: slots.data.slots[0].starts_at, format: 'cabinet' });
-    assert.strictEqual(b.status, 403); assert.strictEqual(b.data.details.code, 'email_non_verifie');
-    const d = await client('GET', '/api/me/dashboard'); assert.strictEqual(d.data.access.stage, 'prospect');
-  });
-  await test('Confirmation de l’adresse e-mail (lien à usage unique)', async () => {
-    const bad = await anon('POST', '/api/auth/verify-email', { token: 'faux' }); assert.strictEqual(bad.status, 400);
-    // Le jeton n'existe que dans l'e-mail : on en dépose un en base pour le compte de test
-    const { db, sha256 } = require('../src/lib/core');
-    const token = 'verif-test-' + Date.now();
-    await db.query(`INSERT INTO email_verifications (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '1 day')`, [sha256(token), clientId]);
-    const ok = await client('POST', '/api/auth/verify-email', { token });
-    assert.strictEqual(ok.status, 200, JSON.stringify(ok.data)); assert.strictEqual(ok.data.same_user, true);
-    assert.strictEqual((await client('POST', '/api/auth/verify-email', { token })).status, 400, 'lien déjà utilisé');
-    assert.strictEqual((await client('GET', '/api/auth/me')).data.user.email_verified, true);
-  });
-  await test('Prospect : un seul bilan à la fois, toujours un bilan', async () => {
-    const slots = (await client('GET', '/api/me/appointments')).data.slots;
-    const b = await client('POST', '/api/me/appointments', { starts_at: slots[0].starts_at, format: 'cabinet', kind: 'suivi' });
-    assert.strictEqual(b.status, 200, JSON.stringify(b.data)); assert.strictEqual(b.data.kind, 'bilan', 'un prospect réserve un bilan');
-    const second = await client('POST', '/api/me/appointments', { starts_at: slots[1].starts_at, format: 'cabinet' });
-    assert.strictEqual(second.status, 409); assert.strictEqual(second.data.details.code, 'bilan_deja_prevu');
-    assert.strictEqual((await client('POST', `/api/me/appointments/${b.data.id}/cancel`)).status, 200);
-  });
-  await test('Prospect : messages limités par jour', async () => {
-    const other = agent();
-    await other('POST', '/api/auth/register', { first_name: 'Pros', last_name: 'Pect', email: `prospect${Date.now()}@velona.test`, phone: '1', password: 'motdepasse123', consent: true });
-    for (let i = 0; i < 5; i++) assert.strictEqual((await other('POST', '/api/me/messages', { body: `Question ${i + 1}` })).status, 200);
-    assert.strictEqual((await other('POST', '/api/me/messages', { body: 'Une de trop' })).status, 429);
-  });
-  await test('Accès complet ouvert : check-in et abonnement repas possibles', async () => {
-    // En production, l'accès s'ouvre quand Annick crée le programme (ou via « Ouvrir l'accès » dans le dossier)
-    const { db } = require('../src/lib/core');
-    await db.query('UPDATE client_profiles SET manual_access = true WHERE user_id = $1', [clientId]);
-    assert.strictEqual((await client('GET', '/api/auth/me')).data.user.stage, 'actif');
-  });
   await test('Client : accès cockpit interdit', async () => {
     const r = await client('GET', '/api/admin/dashboard'); assert.strictEqual(r.status, 403);
   });

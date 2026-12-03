@@ -70,7 +70,7 @@ module.exports = (r) => {
   r.get('/api/kitchen/missing', kitchen, async (req) => {
     const week = mondayOf(v.date(req.query.week_start, 'semaine') || todayLocal());
     return { week_start: week, clients: await db.many(`SELECT u.id, u.first_name, u.last_name, s.formula FROM meal_subscriptions s JOIN users u ON u.id = s.client_id
-      WHERE s.status = 'actif' AND ${require('../lib/access').hasAccessSql('u')} AND NOT EXISTS (SELECT 1 FROM menu_plans m WHERE m.client_id = s.client_id AND m.week_start = $1) ORDER BY u.last_name`, [week]),
+      WHERE s.status = 'actif' AND NOT EXISTS (SELECT 1 FROM menu_plans m WHERE m.client_id = s.client_id AND m.week_start = $1) ORDER BY u.last_name`, [week]),
     formulas: FORMULAS };
   });
 

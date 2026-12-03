@@ -5185,69 +5185,6 @@ textarea.input {
   margin-left: 0;
 }
 
-/* ---------- Parcours client (prospect → programme) ---------- */
-.prospect-steps h2 {
-  margin: 4px 0 14px;
-}
-.prospect-steps .steps {
-  display: grid;
-  gap: 14px;
-  margin: 0 0 18px;
-  padding: 0;
-  list-style: none;
-}
-.prospect-steps .steps li {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  opacity: 0.7;
-}
-.prospect-steps .steps li.current,
-.prospect-steps .steps li.done {
-  opacity: 1;
-}
-.step-dot {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid var(--line-2);
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 13px;
-}
-.steps li.current .step-dot {
-  border-color: var(--terra-dark);
-  color: var(--terra-text);
-}
-.steps li.done .step-dot {
-  border-color: var(--green);
-  background: var(--green);
-  color: #fff;
-}
-.program-locked {
-  text-align: center;
-}
-.program-locked h2 {
-  margin: 10px 0 6px;
-}
-.program-locked .btn {
-  margin-top: 14px;
-}
-.locked-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--green-soft);
-  color: var(--green-text);
-}
-
 /* ---------- Trajet du livreur ---------- */
 .route-map {
   margin-top: 10px;

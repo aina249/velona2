@@ -23,11 +23,11 @@ export default function Clients() {
       </div>
       <Async state={state}>
         {({ clients }) => {
-          const counts = { prospects: clients.filter((c) => c.stage === 'prospect').length, tous: clients.length, a_relancer: clients.filter((c) => c.checkin_status === 'a_relancer').length, repas: clients.filter((c) => c.formula && c.meal_status === 'actif').length, impayes: clients.filter((c) => c.unpaid).length };
-          const list = clients.filter((c) => (filter === 'prospects' && c.stage === 'prospect') || filter === 'tous' || (filter === 'a_relancer' && c.checkin_status === 'a_relancer') || (filter === 'repas' && c.formula && c.meal_status === 'actif') || (filter === 'impayes' && c.unpaid));
+          const counts = { tous: clients.length, a_relancer: clients.filter((c) => c.checkin_status === 'a_relancer').length, repas: clients.filter((c) => c.formula && c.meal_status === 'actif').length, impayes: clients.filter((c) => c.unpaid).length };
+          const list = clients.filter((c) => filter === 'tous' || (filter === 'a_relancer' && c.checkin_status === 'a_relancer') || (filter === 'repas' && c.formula && c.meal_status === 'actif') || (filter === 'impayes' && c.unpaid));
           return (
             <div className="stack">
-              <Tabs tabs={[['tous', 'Tous', counts.tous], ['a_relancer', 'À relancer', counts.a_relancer], ['repas', 'Repas livrés', counts.repas], ['impayes', 'Impayés', counts.impayes], ['prospects', 'Comptes sans programme', counts.prospects]]} value={filter} onChange={setFilter} />
+              <Tabs tabs={[['tous', 'Tous', counts.tous], ['a_relancer', 'À relancer', counts.a_relancer], ['repas', 'Repas livrés', counts.repas], ['impayes', 'Impayés', counts.impayes]]} value={filter} onChange={setFilter} />
               {list.length ? (
                 <div className="card nopad table-wrap">
                   <table className="table">

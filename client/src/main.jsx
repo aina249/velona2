@@ -13,7 +13,7 @@ import { applyTheme, useThemeSync } from "./lib/theme";
 import { startLive, stopLive } from "./lib/live";
 import { useUnread } from "./lib/unread";
 import { Icon } from "./ui/icons";
-import { Login, Register, ForcePassword, ForgotPassword, ResetPassword, VerifyEmail } from "./pages/public/Auth";
+import { Login, Register, ForcePassword, ForgotPassword, ResetPassword } from "./pages/public/Auth";
 import Test from "./pages/public/Test";
 import Home from "./pages/public/Home";
 import Methode from "./pages/public/Methode";
@@ -159,7 +159,6 @@ function Root() {
       "/inscription",
       "/mot-de-passe-oublie",
       "/reinitialiser",
-      "/verifier-email",
       "/test",
       "/methode",
       "/programmes",
@@ -186,7 +185,7 @@ function Root() {
     }
     // Lien de réinitialisation ouvert alors qu'une session est déjà active :
     // on laisse la page s'afficher (elle remplace la session après succès).
-    if (path === "/reinitialiser" || path === "/verifier-email") return;
+    if (path === "/reinitialiser") return;
 
     // Vérification des routes autorisées selon le rôle.
     const area = path.split("/")[1];
@@ -221,7 +220,6 @@ function Root() {
   if (path === "/a-propos") return <Apropos />;
   if (path === "/contact") return <Contact />;
   if (path === "/reinitialiser") return <ResetPassword />;
-  if (path === "/verifier-email") return <VerifyEmail />;
   if (!user) {
     if (path === "/mot-de-passe-oublie") return <ForgotPassword />;
     if (path === "/inscription") return <Register />;

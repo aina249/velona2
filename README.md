@@ -246,29 +246,9 @@ Copiez aussi ces sauvegardes hors du serveur (autre machine ou stockage chiffré
 5. **Repas & menus** : vérifier et compléter les 16 plats de départ (ingrédients **par portion** : ils calculent la liste de courses).
 6. **Paramètres → Équipe** : créer le compte de la personne en cuisine.
 
-### Qui accède à quoi : prospect, client actif, ancien client
-
-Créer un compte ne suffit pas pour utiliser tout l'espace client :
-
-| Étape | Quand | Accès |
-| --- | --- | --- |
-| **Prospect** | compte créé, pas de programme | test, fiche, **un bilan à la fois** (après confirmation de l'e-mail), 5 messages par jour |
-| **Client actif** | Annick a créé un programme en cours | tout : check-ins, menus, repas livrés, rendez-vous de suivi |
-| **Ancien client** | programme terminé, pas de nouveau | historique en lecture, nouveau bilan possible |
-
-Le statut se met à jour tout seul avec les programmes. Les règles sont appliquées
-par le serveur (pas seulement par l'affichage) ; la cuisine ne prépare jamais de
-repas pour un compte sans programme. Dans le dossier d'un client, Annick peut
-**confirmer l'e-mail** à sa place ou **ouvrir l'accès** sans programme (cas
-particulier) ; l'onglet **Clients → Comptes sans programme** les liste. Les comptes
-jamais confirmés et sans aucune activité sont supprimés au bout de 6 mois.
-
-⚠️ La confirmation de l'e-mail exige `SMTP_URL` : sans e-mails, les nouveaux
-inscrits ne reçoivent pas le lien (Annick peut alors confirmer depuis le dossier).
-
 ### Le cycle d'un client
 
-1. Il fait le **test de vitalité**, crée son compte, **confirme son e-mail** et **réserve son bilan**.
+1. Il fait le **test de vitalité**, crée son compte et **réserve son bilan**.
 2. Pendant le bilan, Annick remplit la **consultation** (mesures, IMC et ratio calculés, bilan biologique, évaluation) puis crée le **programme** (30, 60 ou 90 jours, objectif chiffré) : la facture part automatiquement.
 3. Annick compose ses **menus de la semaine** (onglet Menus du dossier, bouton « Copier la semaine précédente »).
 4. Chaque semaine, le client fait son **check-in** ; Annick le consulte et répond, la réponse arrive dans sa messagerie.
@@ -293,7 +273,7 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ```bash
 cd server && npm start &      # sur une base de démonstration
-npm test                      # 46 tests : sécurité, inscription, parcours prospect, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous (report, fichier agenda), PDF, visio, factures, menus, cuisine
+npm test                      # 41 tests : sécurité, inscription, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous (report, fichier agenda), PDF, visio, factures, menus, cuisine
 npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
 npm run test:push             # 5 tests unitaires du push (dont le vecteur officiel RFC 8291)
 npm run test:pdf              # 7 tests unitaires des PDF (structure du fichier, accents, mise en page)

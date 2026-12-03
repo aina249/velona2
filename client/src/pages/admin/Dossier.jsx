@@ -34,11 +34,10 @@ export default function Dossier({ params }) {
                 <button type="button" className="icon-btn" aria-label="Retour à la liste" onClick={() => navigate('/cockpit/clients')}><Icon name="back" /></button>
                 <Avatar user={u} size={56} />
                 <div className="grow">
-                  <h1>{u.first_name} {u.last_name} {!u.active ? <Badge tone="muted">Désactivé</Badge> : null} {d.access && d.access.stage !== 'actif' ? <Badge tone="warn">{d.access.stage === 'ancien' ? 'Ancien client' : 'Prospect'}</Badge> : null} {d.access && !d.access.email_verified ? <Badge tone="muted">E-mail non confirmé</Badge> : null}</h1>
+                  <h1>{u.first_name} {u.last_name} {!u.active ? <Badge tone="muted">Désactivé</Badge> : null}</h1>
                   <p className="muted small">{[u.phone, u.email, d.profile && d.profile.quartier].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="row-actions">
-                  <AccessActions id={id} access={d.access} hasProgram={!!d.active_program} reload={state.reload} />
                   <Button variant="secondary" size="sm" icon="message" onClick={() => setTab('messages')}>Message</Button>
                   <Button size="sm" icon="plus" onClick={() => setTab('consultations')}>Consultation</Button>
                 </div>
@@ -538,19 +537,5 @@ export function NewInvoice({ clientId, clients, onClose, onDone }) {
         <Button variant="ghost" icon="plus" size="sm" className="self-start" onClick={() => setLines([...lines, { label: '', amount_mga: '' }])}>Ajouter une ligne</Button>
       </div>
     </Modal>
-  );
-}
-
-// Accès du client : ouvert automatiquement par un programme en cours ; Annick peut l'ouvrir sans programme
-// (cas particulier) ou confirmer l'e-mail à la place du client (adresse vérifiée de vive voix).
-function AccessActions({ id, access, hasProgram, reload }) {
-  const set = useSubmit(async (body) => { await put(`/admin/clients/${id}/access`, body); reload(); }, { success: 'Accès mis à jour' });
-  if (!access) return null;
-  return (
-    <>
-      {!access.email_verified ? <Button variant="ghost" size="sm" loading={set.busy} onClick={() => set.run({ email_verified: true })}>Confirmer l'e-mail</Button> : null}
-      {!hasProgram && !access.manual_access ? <Button variant="ghost" size="sm" loading={set.busy} onClick={() => { if (confirm('Ouvrir tout l\'espace client (check-ins, menus, repas) sans programme ?')) set.run({ manual_access: true }); }}>Ouvrir l'accès</Button> : null}
-      {access.manual_access ? <Button variant="ghost" size="sm" loading={set.busy} onClick={() => set.run({ manual_access: false })}>Retirer l'accès manuel</Button> : null}
-    </>
   );
 }
