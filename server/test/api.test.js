@@ -178,8 +178,13 @@ async function test(name, fn) {
     const h = await fetch(BASE + '/api/health'); assert.match(h.headers.get('content-security-policy'), /frame-src /);
   });
   await test('Abonnement repas', async () => {
-    const r = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry' });
+    const half = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', delivery_lat: -18.87 });
+    assert.strictEqual(half.status, 400, 'latitude sans longitude refusée');
+    const out = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', delivery_lat: 200, delivery_lng: 47.5 });
+    assert.strictEqual(out.status, 400, 'latitude hors limites refusée');
+    const r = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', delivery_lat: -18.8792, delivery_lng: 47.5079 });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+    assert.strictEqual(r.data.delivery_lat, -18.8792); assert.strictEqual(r.data.delivery_lng, 47.5079);
   });
   await test('Message client + réponse automatique', async () => {
     const r = await client('POST', '/api/me/messages', { body: 'Bonjour Annick' }); assert.strictEqual(r.status, 200);

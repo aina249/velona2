@@ -172,10 +172,19 @@ module.exports = (r) => {
     const quartier = v.str(b.quartier, 'quartier', { required: true, max: 100 });
     const instructions = v.str(b.instructions, 'instructions', { max: 500 });
     const status = v.oneOf(b.status, 'statut', ['actif', 'pause', 'arrete']) || 'actif';
-    const row = await db.one(`INSERT INTO meal_subscriptions (client_id, formula, delivery_days, address, quartier, instructions, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      ON CONFLICT (client_id) DO UPDATE SET formula = $2, delivery_days = $3, address = $4, quartier = $5, instructions = $6, status = $7, updated_at = now()
-      RETURNING *`, [req.user.id, formula, days, address, quartier, instructions, status]);
+    // Point GPS exact (facultatif) : latitude et longitude vont ensemble
+    const lat = v.num(b.delivery_lat, 'latitude', { min: -90, max: 90 });
+    const lng = v.num(b.delivery_lng, 'longitude', { min: -180, max: 180 });
+    if ((lat === null) !== (lng === null)) throw new HttpError(400, 'Indiquez la latitude et la longitude du point de livraison', { field: 'coordonnées GPS' });
+    const row = await db.one(`INSERT INTO meal_subscriptions (client_id, formula, delivery_days, address, quartier, instructions, status, delivery_lat, delivery_lng)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      ON CONFLICT (client_id) DO UPDATE SET formula = $2, delivery_days = $3, address = $4, quartier = $5, instructions = $6, status = $7,
+        delivery_lat = $8, delivery_lng = $9, updated_at = now()
+      RETURNING *`, [req.user.id, formula, days, address, quartier, instructions, status, lat, lng]);
+    // Les livraisons pas encore effectuées partent à la nouvelle adresse
+    await db.query(`UPDATE meal_orders SET address = $2, quartier = $3, instructions = $4, delivery_lat = $5, delivery_lng = $6, updated_at = now()
+      WHERE client_id = $1 AND delivery_date >= $7 AND status IN ('a_preparer', 'pret', 'en_livraison')`,
+      [req.user.id, address, quartier, instructions, lat, lng, todayLocal()]);
     return row;
   });
 

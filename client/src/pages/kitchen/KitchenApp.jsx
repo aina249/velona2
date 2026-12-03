@@ -5,6 +5,7 @@ import { useRoute, navigate, Link } from '../../lib/router';
 import { useLoad, todayStr, addDays, mondayOf, fmtDay, fmtShort, DAYS, slotLabel, ORDER_STATUS, FORMULA_LABELS, num } from '../../lib/util';
 import { Async, Badge, Button, Card, Empty, Field, Input, Modal, StatusBadge, Tabs, Textarea, useSubmit, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
+import { RouteMap, hasCoords, directionsUrl } from '../../ui/map';
 
 const VIEWS = [['production', 'Production'], ['courses', 'Liste de courses'], ['etiquettes', 'Étiquettes'], ['livraisons', 'Livraisons']];
 const NEXT = { a_preparer: ['pret', 'Prêt'], pret: ['en_livraison', 'Partie en livraison'], en_livraison: ['livre', 'Livré'] };
@@ -81,19 +82,31 @@ function Production({ date }) {
 
 function OrderList({ orders, reload, delivery }) {
   const [incident, setIncident] = useState(null);
+  const [mapFor, setMapFor] = useState(null);
   const setStatus = useSubmit(async (o, status) => { await put(`/kitchen/orders/${o.id}`, { status }); reload(); });
   return (
     <>
       <ul className="list">
         {orders.map((o) => (
-          <li key={o.id} className="list-row order-row">
+          <li key={o.id} className={`list-row order-row${mapFor === o.id ? ' route-open' : ''}`}>
             <div className="grow">
               <strong>{o.first_name} {o.last_name}</strong> <span className="muted small">{o.formula ? FORMULA_LABELS[o.formula] : ''}</span>
               {delivery ? (
                 <p className="small"><Icon name="pin" size={14} /> {o.address}{o.quartier ? `, ${o.quartier}` : ''} · <a href={`tel:${o.phone}`}>{o.phone}</a>{o.instructions ? <span className="block muted">« {o.instructions} »</span> : null}</p>
-              ) : (
+              ) : null}
+              {delivery ? (
+                <div className="no-print">
+                  <div className="row-actions">
+                    <a className="btn btn-green btn-sm" href={directionsUrl(o)} target="_blank" rel="noopener noreferrer"><Icon name="pin" size={14} /> Navigation Google Maps</a>
+                    {hasCoords(o) ? <Button size="sm" variant="ghost" onClick={() => setMapFor(mapFor === o.id ? null : o.id)}>{mapFor === o.id ? 'Masquer le trajet' : 'Voir le trajet'}</Button>
+                      : <span className="muted small">Pas de point GPS : itinéraire vers l'adresse</span>}
+                  </div>
+                  {mapFor === o.id && hasCoords(o) ? <RouteMap order={o} height={300} /> : null}
+                </div>
+              ) : null}
+              {!delivery ? (
                 <p className="small">{o.items.map((i) => `${DAYS[i.day].slice(0, 3)} ${slotLabel(i.slot).toLowerCase()} : ${i.name}`).join(' · ')}</p>
-              )}
+              ) : null}
               {o.allergies || o.forbidden_foods ? <p className="allergy"><Icon name="alert" size={14} /> {[o.allergies && `Allergies : ${o.allergies}`, o.forbidden_foods && `Interdits : ${o.forbidden_foods}`].filter(Boolean).join(' · ')}</p> : null}
               {o.incident_note ? <p className="text-danger small">Incident : {o.incident_note}</p> : null}
             </div>

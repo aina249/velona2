@@ -41,7 +41,10 @@ function parseCookies(header) {
   return out;
 }
 
-// frameOrigin : seule origine externe autorisée en iframe (salles de visio Daily), avec caméra et micro délégués.
+// Cartes Google Maps intégrées (point de livraison affiché au livreur), sans clé d'API.
+const MAP_FRAME_ORIGINS = 'https://www.google.com https://maps.google.com';
+
+// frameOrigin : origine de la visio Daily autorisée en iframe, avec caméra et micro délégués.
 function buildSecurityHeaders(frameOrigin) {
   const f = frameOrigin && /^https:\/\/[a-z0-9.-]+$/.test(frameOrigin) ? frameOrigin : null;
   const allow = f ? `(self "${f}")` : '(self)';
@@ -49,11 +52,11 @@ function buildSecurityHeaders(frameOrigin) {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
-    'Permissions-Policy': `camera=${allow}, microphone=${allow}, display-capture=${allow}, fullscreen=${allow}, autoplay=${allow}, geolocation=()`,
+    'Permissions-Policy': `camera=${allow}, microphone=${allow}, display-capture=${allow}, fullscreen=${allow}, autoplay=${allow}, geolocation=(self)`,
     'Content-Security-Policy':
       "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; " +
-      `frame-src ${f || "'none'"}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`,
+      `frame-src ${f ? f + ' ' : ''}${MAP_FRAME_ORIGINS}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`,
   };
 }
 

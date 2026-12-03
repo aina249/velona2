@@ -115,11 +115,11 @@ const status = async (p) => { try { await p; return 'ok'; } catch (e) { return e
 
   await test('En-têtes : iframe et caméra/micro limités au domaine Daily', async () => {
     const h = buildSecurityHeaders(video.videoOrigin());
-    assert.ok(h['Content-Security-Policy'].includes('frame-src https://velona.daily.co;'));
+    assert.ok(h['Content-Security-Policy'].includes('frame-src https://velona.daily.co https://www.google.com'));
     assert.ok(h['Permissions-Policy'].includes('camera=(self "https://velona.daily.co")'));
     assert.ok(h['Permissions-Policy'].includes('microphone=(self "https://velona.daily.co")'));
     const none = buildSecurityHeaders(null);
-    assert.ok(none['Content-Security-Policy'].includes("frame-src 'none'"));
+    assert.ok(none['Content-Security-Policy'].includes('frame-src https://www.google.com https://maps.google.com;'));
     assert.strictEqual(buildSecurityHeaders('javascript:alert(1)')['Permissions-Policy'], none['Permissions-Policy']);
   });
 

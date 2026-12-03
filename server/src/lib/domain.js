@@ -87,12 +87,12 @@ async function generateOrders(weekStart) {
       const existing = await db.one('SELECT id, status FROM meal_orders WHERE client_id = $1 AND delivery_date = $2', [s.client_id, date]);
       if (existing && existing.status !== 'a_preparer') { report.skipped_locked++; continue; }
       if (existing) {
-        await db.query(`UPDATE meal_orders SET items = $1, address = $2, quartier = $3, instructions = $4, updated_at = now() WHERE id = $5`,
-          [JSON.stringify(orderItems), s.address, s.quartier, s.instructions, existing.id]);
+        await db.query(`UPDATE meal_orders SET items = $1, address = $2, quartier = $3, instructions = $4, delivery_lat = $5, delivery_lng = $6, updated_at = now() WHERE id = $7`,
+          [JSON.stringify(orderItems), s.address, s.quartier, s.instructions, s.delivery_lat, s.delivery_lng, existing.id]);
         report.updated++;
       } else {
-        await db.query(`INSERT INTO meal_orders (client_id, delivery_date, items, address, quartier, instructions) VALUES ($1, $2, $3, $4, $5, $6)`,
-          [s.client_id, date, JSON.stringify(orderItems), s.address, s.quartier, s.instructions]);
+        await db.query(`INSERT INTO meal_orders (client_id, delivery_date, items, address, quartier, instructions, delivery_lat, delivery_lng) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [s.client_id, date, JSON.stringify(orderItems), s.address, s.quartier, s.instructions, s.delivery_lat, s.delivery_lng]);
         report.created++;
       }
     }
