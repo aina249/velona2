@@ -18,6 +18,12 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     setUser,
+    // Recharge l'utilisateur (e-mail confirmé, étape du parcours…)
+    async refresh() {
+      const d = await get("/auth/me");
+      setUser(d.user);
+      return d.user;
+    },
     async login(email, password) {
       const d = await post("/auth/login", { email, password });
       setUser(d.user);

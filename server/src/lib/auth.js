@@ -45,7 +45,7 @@ async function loadUser(req) {
   const token = req.cookies[COOKIE];
   if (!token || token.length > 100) return;
   const u = await db.one(
-    `SELECT u.id, u.role, u.email, u.phone, u.first_name, u.last_name, u.active, u.must_change_password
+    `SELECT u.id, u.role, u.email, u.phone, u.first_name, u.last_name, u.active, u.must_change_password, u.email_verified_at
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)]);
   if (u && u.active) req.user = u;
@@ -80,7 +80,7 @@ async function checkLogin(email, password) {
 
 const publicUser = (u) => u && ({
   id: u.id, role: u.role, email: u.email, phone: u.phone, first_name: u.first_name, last_name: u.last_name,
-  must_change_password: u.must_change_password,
+  must_change_password: u.must_change_password, email_verified: !!u.email_verified_at,
 });
 
 module.exports = {

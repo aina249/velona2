@@ -276,3 +276,33 @@ export function ForcePassword() {
     </AuthLayout>
   );
 }
+
+// Confirmation de l'adresse e-mail (lien reçu à l'inscription)
+export function VerifyEmail() {
+  const { user, refresh } = useAuth();
+  const { query } = useRoute();
+  const [token] = useState(() => query.token || '');
+  const [state, setState] = useState(token ? 'pending' : 'missing');
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    if (query.token) window.history.replaceState(null, '', '/verifier-email');
+    if (!token) return;
+    post('/auth/verify-email', { token })
+      .then(() => { setState('ok'); return refresh(); })
+      .catch((e) => { setError(e); setState('error'); });
+  }, []);
+  if (state === 'pending') return <AuthLayout title="Confirmation en cours…" subtitle="Un instant, nous vérifions votre lien." />;
+  if (state === 'ok') {
+    return (
+      <AuthLayout title="Adresse confirmée" subtitle="Merci ! Vous pouvez maintenant réserver votre bilan avec Annick.">
+        <ButtonLink to={user ? '/app/rdv' : '/connexion'} icon="calendar" className="block">{user ? 'Réserver mon bilan' : 'Me connecter'}</ButtonLink>
+      </AuthLayout>
+    );
+  }
+  return (
+    <AuthLayout title="Lien non valable" subtitle={error ? error.message : 'Ce lien est incomplet.'}>
+      <p className="muted small">Connectez-vous : un bouton « Renvoyer le lien » vous attend sur votre espace.</p>
+      <ButtonLink to={user ? '/app' : '/connexion'} className="block">{user ? 'Aller à mon espace' : 'Me connecter'}</ButtonLink>
+    </AuthLayout>
+  );
+}

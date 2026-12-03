@@ -5,6 +5,8 @@ import { useLoad, fmtDate, num, METRICS } from '../../lib/util';
 import { Async, Button, Card, Field, Input, PageHeader, Pills, Scale, Tabs, Textarea, Empty, useSubmit, Notice } from '../../ui/kit';
 import { LineChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
+import { useAuth } from '../../lib/auth';
+import { ProgramLocked } from './Parcours';
 
 const SERIES = [
   ['weight', 'Poids', 'kg'], ['waist', 'Tour de taille', 'cm'], ['energy', 'Énergie', '/5'], ['glucose', 'Glycémie', 'g/L'],
@@ -12,16 +14,19 @@ const SERIES = [
 const SLEEP = { faible: 'Faible', moyen: 'Moyen', bon: 'Bon' };
 
 export default function Suivi() {
+  const { user } = useAuth();
+  const active = user.stage === 'actif';
   const state = useLoad('/me/checkins');
   const [tab, setTab] = useState('weight');
   return (
     <div className="page">
-      <PageHeader title="Mon suivi" subtitle="Vos relevés semaine après semaine" actions={<Button icon="plus" size="sm" onClick={() => navigate('/app/checkin')}>Check-in</Button>} />
+      <PageHeader title="Mon suivi" subtitle="Vos relevés semaine après semaine" actions={active ? <Button icon="plus" size="sm" onClick={() => navigate('/app/checkin')}>Check-in</Button> : null} />
       <Async state={state}>
         {({ checkins, program }) => {
           const ordered = checkins.slice().reverse();
           const available = SERIES.filter(([k]) => ordered.some((c) => c[k] !== null));
           const active = available.find(([k]) => k === tab) || available[0];
+          if (!checkins.length && !active) return <ProgramLocked what="checkin" />;
           if (!checkins.length) return <Empty icon="chart" title="Aucun relevé pour l'instant">Faites votre premier check-in : vos courbes apparaîtront ici.</Empty>;
           const first = ordered.find((c) => c[active[0]] !== null);
           const last = checkins.find((c) => c[active[0]] !== null);
@@ -63,6 +68,12 @@ export default function Suivi() {
 }
 
 export function Checkin() {
+  const { user } = useAuth();
+  if (user.stage !== 'actif') return <div className="page"><PageHeader title="Check-in de la semaine" back="/app" /><ProgramLocked what="checkin" /></div>;
+  return <CheckinForm />;
+}
+
+function CheckinForm() {
   const dash = useLoad('/me/dashboard');
   const [f, setF] = useState({ weight: '', waist: '', energy: null, sleep: null, glucose: '', bp: '', note: '', photo: null });
   const [done, setDone] = useState(false);

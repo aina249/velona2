@@ -64,7 +64,7 @@ function deliveryCoverage(deliveryDays) {
 async function generateOrders(weekStart) {
   const ws = mondayOf(weekStart);
   const subs = await db.many(`SELECT s.*, u.first_name, u.last_name FROM meal_subscriptions s JOIN users u ON u.id = s.client_id
-    WHERE s.status = 'actif' AND u.active`);
+    WHERE s.status = 'actif' AND u.active AND ${require('./access').hasAccessSql('u')}`); // jamais de repas pour un compte sans programme
   const meals = new Map((await db.many('SELECT id, name FROM meals')).map((m) => [m.id, m.name]));
   const report = { week_start: ws, created: 0, updated: 0, skipped_locked: 0, missing_menus: [] };
   for (const s of subs) {

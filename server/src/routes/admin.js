@@ -10,6 +10,7 @@ const { push } = require('../lib/push');
 const messages = require('../lib/messages');
 const appointments = require('../lib/appointments');
 const documents = require('../lib/documents');
+const access = require('../lib/access');
 
 // Contenu volontairement général : la notification peut s'afficher sur un écran verrouillé
 const PUSH_MESSAGE = { title: 'Nouveau message d\'Annick', body: 'Touchez pour lire le message dans votre espace Vélona.', url: '/app/messages', tag: 'messages' };
@@ -89,6 +90,8 @@ module.exports = (r) => {
     const q = v.str(req.query.q, 'recherche', { max: 100 });
     const rows = await db.many(`
       SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.active, u.created_at, cp.quartier, cp.birth_date,
+             u.email_verified_at, coalesce(cp.manual_access, false) AS manual_access,
+             EXISTS (SELECT 1 FROM programs pp WHERE pp.client_id = u.id) AS has_program,
              p.kind AS program_kind, p.metric, p.start_value, p.target_value, p.start_date, p.end_date,
              (SELECT max(created_at) FROM checkins c WHERE c.client_id = u.id) AS last_checkin,
              (SELECT row_to_json(c) FROM (SELECT weight, waist, glucose FROM checkins WHERE client_id = u.id ORDER BY created_at DESC LIMIT 1) c) AS last_values,
@@ -105,10 +108,23 @@ module.exports = (r) => {
         const days = c.last_checkin ? Math.floor((Date.now() - new Date(c.last_checkin).getTime()) / 86400000) : null;
         const prog = c.program_kind ? { metric: c.metric, start_value: c.start_value, target_value: c.target_value } : null;
         const pr = prog ? progress(prog, c.last_values ? [c.last_values] : []) : null;
-        return { ...c, days_since_checkin: days, progress: pr ? pr.pct : null,
+        const stage = c.program_kind || c.manual_access ? 'actif' : c.has_program ? 'ancien' : 'prospect';
+        return { ...c, stage, email_verified: !!c.email_verified_at, days_since_checkin: days, progress: pr ? pr.pct : null,
           checkin_status: !c.program_kind ? 'sans_programme' : days === null || days >= 10 ? 'a_relancer' : days >= 7 ? 'en_retard' : 'a_jour' };
       }),
     };
+  });
+
+  // Accès complet sans programme (cas particulier) et confirmation manuelle de l'e-mail
+  r.put('/api/admin/clients/:id/access', admin, async (req) => {
+    const id = v.id(req.params.id);
+    await clientExists(id);
+    if (req.body.manual_access !== undefined) {
+      await db.query(`INSERT INTO client_profiles (user_id, manual_access) VALUES ($1, $2)
+        ON CONFLICT (user_id) DO UPDATE SET manual_access = EXCLUDED.manual_access`, [id, v.bool(req.body.manual_access)]);
+    }
+    if (req.body.email_verified === true) await db.query('UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1', [id]);
+    return access.stageOf(id);
   });
 
   r.post('/api/admin/clients', admin, async (req) => {
@@ -117,8 +133,9 @@ module.exports = (r) => {
     if (await db.one('SELECT id FROM users WHERE lower(email) = $1', [email])) throw new HttpError(409, 'Un compte existe déjà avec cet e-mail', { field: 'e-mail' });
     const pwd = tempPassword();
     const u = await db.tx(async (t) => {
-      const user = await t.one(`INSERT INTO users (role, email, phone, password_hash, first_name, last_name, must_change_password)
-        VALUES ('client', $1, $2, $3, $4, $5, true) RETURNING *`,
+      // Compte créé par Annick : adresse donnée par le client en personne, considérée comme confirmée
+      const user = await t.one(`INSERT INTO users (role, email, phone, password_hash, first_name, last_name, must_change_password, email_verified_at)
+        VALUES ('client', $1, $2, $3, $4, $5, true, now()) RETURNING *`,
       [email, v.str(b.phone, 'téléphone', { max: 30 }), hashPassword(pwd), v.str(b.first_name, 'prénom', { required: true, max: 80 }), v.str(b.last_name, 'nom', { required: true, max: 80 })]);
       await t.query('INSERT INTO client_profiles (user_id, consent_at) VALUES ($1, CASE WHEN $2 THEN now() END)', [user.id, b.consent === true]);
       return user;
@@ -142,6 +159,7 @@ module.exports = (r) => {
     const active = programs.find((p) => p.status === 'actif') || null;
     return {
       user: { id: u.id, email: u.email, phone: u.phone, first_name: u.first_name, last_name: u.last_name, active: u.active, created_at: u.created_at, last_login_at: u.last_login_at },
+      access: await access.stageOf(id),
       profile, consultations, programs, active_program: active, progress: progress(active, checkins), checkins, subscription: sub, invoices, appointments, tests,
     };
   });

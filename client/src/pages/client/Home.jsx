@@ -6,6 +6,7 @@ import { Async, ButtonLink, Card, Progress, Badge, Notice } from '../../ui/kit';
 import { LineChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
 import { PushPrompt } from '../shared/PushSettings';
+import { EmailBanner, ProspectSteps } from './Parcours';
 
 export default function Home() {
   const { user } = useAuth();
@@ -34,6 +35,7 @@ export default function Home() {
                 </Link>
               ) : null}
 
+              <EmailBanner />
               <PushPrompt />
 
               {p ? (
@@ -52,6 +54,8 @@ export default function Home() {
                     </div>
                   </div>
                 </Card>
+              ) : d.access && d.access.stage !== 'actif' ? (
+                <ProspectSteps access={d.access} nextAppointment={d.next_appointment} />
               ) : (
                 <Card className="fade-up welcome-card">
                   <h2>Bienvenue chez Vélona</h2>

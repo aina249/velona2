@@ -4,6 +4,8 @@ import { useRoute } from '../../lib/router';
 import { useLoad, fmtDateTime, fmtDate, APPT_STATUS } from '../../lib/util';
 import { Async, Button, ButtonLink, Card, Empty, Field, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
+import { useAuth } from '../../lib/auth';
+import { EmailBanner } from './Parcours';
 
 const KIND = { bilan: 'Bilan nutritionnel', suivi: 'Consultation de suivi' };
 const FORMATS = [['cabinet', 'Au cabinet'], ['visio', 'En visio']];
@@ -66,6 +68,8 @@ function RescheduleModal({ appt, slots, onClose, onDone }) {
 
 export default function Rdv() {
   const { query } = useRoute();
+  const { user } = useAuth();
+  const active = user.stage === 'actif';
   const state = useLoad('/me/appointments');
   const [f, setF] = useState({ kind: 'bilan', format: 'cabinet', starts_at: null, note: '' });
   const [booked, setBooked] = useState(null);
@@ -79,6 +83,7 @@ export default function Rdv() {
   return (
     <div className="page">
       <PageHeader title="Rendez-vous" subtitle="Au cabinet ou en visio" back="/app" />
+      <EmailBanner />
       {query.bienvenue ? <Notice icon="heart"><strong>Bienvenue chez Vélona !</strong> Réservez votre bilan : c'est le point de départ de votre programme.</Notice> : null}
       <Async state={state}>
         {({ appointments, slots, rules }) => {
@@ -125,10 +130,14 @@ export default function Rdv() {
                 </Card>
               ) : null}
 
-              <Card title="Réserver un créneau">
+              {!user.email_verified ? null : !active && upcoming.length ? (
+                <Card title="Votre bilan est prévu"><p className="muted">Rendez-vous le <strong>{fmtDateTime(upcoming[0].starts_at)}</strong>. Vos rendez-vous de suivi s'ouvriront avec votre programme.</p></Card>
+              ) : (
+              <Card title={active ? 'Réserver un créneau' : 'Réserver mon bilan'}>
                 <div className="stack">
-                  <div className="field"><span className="label">Type de rendez-vous</span>
+                  {active ? <div className="field"><span className="label">Type de rendez-vous</span>
                     <Pills label="Type" options={[['bilan', 'Bilan (60 min)'], ['suivi', 'Suivi']]} value={f.kind} onChange={(v) => setF({ ...f, kind: v || 'bilan' })} /></div>
+                    : <p className="muted small">Bilan nutritionnel de 60 minutes avec Annick : point de départ de votre programme.</p>}
                   <div className="field"><span className="label">Format</span>
                     <Pills label="Format" options={FORMATS} value={f.format} onChange={(v) => setF({ ...f, format: v || 'cabinet' })} /></div>
                   {slots.length ? (
@@ -140,6 +149,7 @@ export default function Rdv() {
                   ) : <Empty icon="calendar" title="Aucun créneau disponible pour le moment">Écrivez à Annick dans Messages pour trouver un horaire.</Empty>}
                 </div>
               </Card>
+              )}
 
               {past.length ? (
                 <Card title="Historique" pad={false}>

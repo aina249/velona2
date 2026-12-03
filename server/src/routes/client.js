@@ -9,6 +9,7 @@ const { pushRole } = require('../lib/push');
 const messages = require('../lib/messages');
 const appointments = require('../lib/appointments');
 const documents = require('../lib/documents');
+const access = require('../lib/access');
 const video = require('../lib/video');
 
 const client = requireAuth('client');
@@ -71,6 +72,7 @@ async function menuWithMeals(clientId, weekStart) {
 module.exports = (r) => {
   r.get('/api/me/dashboard', client, async (req) => {
     const id = req.user.id;
+    const stage = await access.stageOf(id);
     const [program, checkins, nextAppt, sub, unread, pending, profile] = await Promise.all([
       activeProgram(id),
       db.many('SELECT id, created_at, weight, waist, energy, sleep, glucose FROM checkins WHERE client_id = $1 ORDER BY created_at DESC LIMIT 12', [id]),
@@ -88,7 +90,9 @@ module.exports = (r) => {
     return {
       program, progress: progress(program, checkins), checkins: checkins.reverse(), next_appointment: nextAppt, subscription: sub,
       next_delivery: nextDelivery, unread_messages: unread.n, pending_invoices: pending,
-      checkin_due: daysSince === null || daysSince >= 6, days_since_checkin: daysSince,
+      access: stage,
+      // Rappel de check-in seulement pendant un programme (un prospect ne peut pas en faire)
+      checkin_due: stage.stage === 'actif' && (daysSince === null || daysSince >= 6), days_since_checkin: daysSince,
       checkin_fields: profile ? profile.checkin_fields : ['weight', 'waist', 'energy', 'sleep'],
     };
   });
@@ -112,6 +116,7 @@ module.exports = (r) => {
   }));
 
   r.post('/api/me/checkins', client, async (req) => {
+    await access.requireActive(req.user, 'checkin');
     const b = req.body;
     const recent = await db.one(`SELECT count(*)::int AS n FROM checkins WHERE client_id = $1 AND created_at > now() - interval '1 day'`, [req.user.id]);
     if (recent.n >= 3) throw new HttpError(429, 'Vous avez déjà envoyé plusieurs check-ins aujourd\'hui');
@@ -157,6 +162,8 @@ module.exports = (r) => {
 
   r.put('/api/me/meals', client, async (req) => {
     const b = req.body;
+    // S'abonner (ou reprendre) : programme en cours exigé ; mettre en pause ou arrêter reste possible
+    if ((b.status || 'actif') === 'actif') await access.requireActive(req.user, 'meals');
     const s = await getSettings();
     const formula = v.oneOf(b.formula, 'formule', Object.keys(FORMULAS), { required: true });
     const days = v.list(b.delivery_days, 'jours de livraison', s.delivery.days.length ? s.delivery.days : ['lundi', 'jeudi']);
@@ -186,12 +193,19 @@ module.exports = (r) => {
 
   r.post('/api/me/appointments', client, async (req) => {
     const b = req.body;
+    // Prospect ou ancien client : adresse confirmée, un seul bilan à venir à la fois
+    const st = await access.stageOf(req.user.id);
+    if (!st.email_verified) throw new HttpError(403, 'Confirmez d\'abord votre adresse e-mail : le lien vous a été envoyé à l\'inscription.', { code: 'email_non_verifie' });
+    if (st.stage !== 'actif') {
+      const upcoming = await db.one(`SELECT count(*)::int AS n FROM appointments WHERE client_id = $1 AND status = 'confirme' AND starts_at > now()`, [req.user.id]);
+      if (upcoming.n) throw new HttpError(409, 'Vous avez déjà un bilan prévu. Vos rendez-vous de suivi s\'ouvriront avec votre programme.', { code: 'bilan_deja_prevu' });
+    }
     const startsAt = v.str(b.starts_at, 'créneau', { required: true, max: 40 });
     const slots = await availableSlots();
     const slot = slots.find((s) => s.starts_at === new Date(startsAt).toISOString());
     if (!slot) throw new HttpError(409, 'Ce créneau n\'est plus disponible. Choisissez-en un autre.');
     const format = v.oneOf(b.format, 'format', ['cabinet', 'visio'], { required: true });
-    const kind = v.oneOf(b.kind, 'type', ['bilan', 'suivi']) || 'bilan';
+    const kind = st.stage === 'actif' ? v.oneOf(b.kind, 'type', ['bilan', 'suivi']) || 'bilan' : 'bilan';
     const s = await getSettings();
     let appt;
     try {
@@ -272,6 +286,7 @@ module.exports = (r) => {
   });
 
   r.post('/api/me/messages', client, async (req) => {
+    await access.checkMessageQuota(req.user);
     const body = v.str(req.body.body, 'message', { required: !req.body.photo, max: 4000 }) || '';
     const photo = savePhoto(req.body.photo);
     const m = await db.one('INSERT INTO messages (client_id, sender_id, body, photo) VALUES ($1, $1, $2, $3) RETURNING *', [req.user.id, body, photo]);

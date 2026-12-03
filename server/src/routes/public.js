@@ -5,6 +5,14 @@ const auth = require('../lib/auth');
 const oauth = require('../lib/oauth');
 const { getSettings } = require('../lib/domain');
 const { notify } = require('../lib/mailer');
+const access = require('../lib/access');
+
+// Utilisateur renvoyé à l'interface ; pour un client, avec son étape du parcours
+async function withStage(u) {
+  const p = auth.publicUser(u);
+  if (p && p.role === 'client') p.stage = (await access.stageOf(u.id)).stage;
+  return p;
+}
 
 // Décalage horaire (minutes) d'un fuseau à un instant donné
 function tzOffsetMin(tz, date) {
@@ -74,8 +82,9 @@ module.exports = (r) => {
       return u;
     });
     await auth.createSession(res, user.id);
-    notify(email, 'Bienvenue chez Vélona', `Bonjour ${first},\n\nVotre espace Vélona est prêt. Vous pouvez dès maintenant réserver votre bilan et suivre vos progrès : ${config.appUrl}\n\nÀ très vite,\nAnnick`);
-    return { user: auth.publicUser(user) };
+    // Bienvenue + lien de confirmation de l'adresse (exigée avant de réserver)
+    await access.sendVerification(user, { welcome: true });
+    return { user: await withStage(user) };
   });
 
   r.post('/api/auth/login', async (req, res) => {
@@ -86,12 +95,25 @@ module.exports = (r) => {
     const u = await auth.checkLogin(email, password);
     if (!u) throw new HttpError(401, 'E-mail ou mot de passe incorrect');
     await auth.createSession(res, u.id);
-    return { user: auth.publicUser(u) };
+    return { user: await withStage(u) };
   });
 
   r.post('/api/auth/logout', async (req, res) => { await auth.destroySession(req, res); return { ok: true }; });
 
-  r.get('/api/auth/me', async (req) => ({ user: auth.publicUser(req.user) }));
+  r.get('/api/auth/me', async (req) => ({ user: req.user ? await withStage(req.user) : null }));
+
+  // Confirmation de l'adresse e-mail (lien reçu à l'inscription)
+  r.post('/api/auth/verify-email', async (req) => {
+    auth.rateLimit('verify:' + auth.clientIp(req), 20, 60 * 60 * 1000);
+    const userId = await access.verifyEmail(v.str(req.body.token, 'lien', { required: true, max: 100 }));
+    return { ok: true, same_user: !!req.user && req.user.id === userId };
+  });
+  r.post('/api/auth/resend-verification', auth.requireAuth('client'), async (req) => {
+    auth.rateLimit('resend-verify:' + req.user.id, 3, 60 * 60 * 1000);
+    if (req.user.email_verified_at) return { ok: true, already: true };
+    await access.sendVerification(req.user);
+    return { ok: true };
+  });
 
   r.post('/api/auth/password', auth.requireAuth(), async (req) => {
     const current = v.str(req.body.current, 'mot de passe actuel', { required: true, max: 200 });
@@ -144,7 +166,7 @@ module.exports = (r) => {
     await auth.createSession(res, user.id);
     notify(user.email, 'Votre mot de passe Vélona a été modifié',
       `Bonjour ${user.first_name},\n\nVotre mot de passe vient d'être modifié et vos autres appareils ont été déconnectés.\nSi ce n'est pas vous, écrivez immédiatement à Annick.\n\nAnnick`);
-    return { user: auth.publicUser(user) };
+    return { user: await withStage(user) };
   });
 
   // Test de vitalité (public)
