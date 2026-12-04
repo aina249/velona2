@@ -107,6 +107,35 @@ function progress(program, checkins) {
   return { current, change: Math.round((current - start) * 10) / 10, pct };
 }
 
+// Rayons de la liste de courses, reconnus par mots-clés dans le nom de l'ingrédient
+const AISLES = [
+  ['Fruits et légumes', ['brède', 'tomate', 'carotte', 'oignon', 'ail', 'gingembre', 'banane', 'papaye', 'mangue', 'citron', 'légume', 'chou', 'courgette', 'poivron',
+    'salade', 'concombre', 'orange', 'pomme', 'ananas', 'fruit', 'persil', 'coriandre', 'épinard', 'avocat', 'aubergine', 'haricot vert', 'potiron', 'letchi', 'goyave', 'ciboule']],
+  ['Viandes, poissons et œufs', ['poulet', 'bœuf', 'boeuf', 'porc', 'poisson', 'œuf', 'oeuf', 'viande', 'thon', 'crevette', 'zébu', 'zebu', 'dinde', 'sardine', 'tilapia']],
+  ['Féculents et légumineuses', ['riz', 'manioc', 'patate', 'pâte', 'pain', 'maïs', 'mais', 'lentille', 'haricot', 'pois', 'tsaramaso', 'voanjobory', 'semoule', 'farine', 'avoine', 'pomme de terre', 'igname', 'taro']],
+  ['Crèmerie', ['lait', 'yaourt', 'fromage', 'beurre', 'crème']],
+  ['Épicerie', ['lait de coco', 'huile', 'sel', 'sucre', 'épice', 'curry', 'vinaigre', 'sauce', 'concentré', 'bouillon', 'miel', 'arachide', 'cacahuète']],
+];
+function aisle(name) {
+  const n = name.toLowerCase();
+  // « haricot vert » (légume) avant « haricot » (légumineuse) : on cherche le mot-clé le plus long
+  let best = null; let len = 0;
+  for (const [group, words] of AISLES) for (const w of words) if (n.includes(w) && w.length > len) { best = group; len = w.length; }
+  return best || 'Épicerie';
+}
+
+// Repas livrés par Vélona et repas déjà notés dans le journal, pour une semaine (« jour|créneau », jour 0 = lundi)
+async function weekMarks(clientId, week) {
+  const [orders, logs] = await Promise.all([
+    db.many(`SELECT items FROM meal_orders WHERE client_id = $1 AND delivery_date BETWEEN $2 AND $3 AND status NOT IN ('saute', 'incident')`, [clientId, week, addDays(week, 6)]),
+    db.many(`SELECT DISTINCT eaten_on - $2::date AS day, slot FROM meal_logs WHERE client_id = $1 AND eaten_on BETWEEN $2 AND $3`, [clientId, week, addDays(week, 6)]),
+  ]);
+  return {
+    delivered: [...new Set(orders.flatMap((o) => o.items.map((i) => `${i.day}|${i.slot}`)))],
+    logged: logs.map((l) => `${l.day}|${l.slot}`),
+  };
+}
+
 async function menuWithMeals(clientId, weekStart) {
   const plan = await db.one('SELECT * FROM menu_plans WHERE client_id = $1 AND week_start = $2', [clientId, weekStart]);
   if (!plan) return { week_start: weekStart, items: [], note: null };
@@ -287,7 +316,51 @@ module.exports = (r) => {
   // ---------- Menus ----------
   r.get('/api/me/menu', client, async (req) => {
     const week = mondayOf(v.date(req.query.week, 'semaine') || todayLocal());
-    return menuWithMeals(req.user.id, week);
+    const [menu, marks] = await Promise.all([menuWithMeals(req.user.id, week), weekMarks(req.user.id, week)]);
+    return { ...menu, ...marks, today: todayLocal() };
+  });
+
+  // Liste de courses de la semaine : ingrédients (par portion) des repas du menu que le client
+  // prépare lui-même. Les repas livrés par Vélona sont exclus. Classement par rayon automatique.
+  r.get('/api/me/shopping', client, async (req) => {
+    const week = mondayOf(v.date(req.query.week, 'semaine') || todayLocal());
+    const [plan, marks] = await Promise.all([
+      db.one('SELECT items FROM menu_plans WHERE client_id = $1 AND week_start = $2', [req.user.id, week]),
+      weekMarks(req.user.id, week),
+    ]);
+    if (!plan) return { week_start: week, has_menu: false, groups: [], meals: [], delivered_count: 0 };
+    const delivered = new Set(marks.delivered);
+    const toCook = plan.items.filter((i) => i.meal_id && !delivered.has(`${i.day}|${i.slot}`));
+    const ids = [...new Set(toCook.map((i) => i.meal_id))];
+    const meals = ids.length ? await db.many('SELECT id, name, ingredients FROM meals WHERE id = ANY($1::int[])', [ids]) : [];
+    const byId = new Map(meals.map((m) => [m.id, m]));
+    const totals = new Map();
+    for (const it of toCook) {
+      const meal = byId.get(it.meal_id);
+      if (!meal) continue;
+      for (const ing of meal.ingredients || []) {
+        const name = String(ing.name || '').trim();
+        if (!name) continue;
+        const unit = String(ing.unit || '').trim();
+        const key = `${name.toLowerCase()}|${unit}`;
+        const cur = totals.get(key) || { name, unit, qty: 0 };
+        cur.qty += Number(ing.qty) || 0;
+        totals.set(key, cur);
+      }
+    }
+    const groups = new Map();
+    for (const item of [...totals.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'))) {
+      const g = aisle(item.name);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push({ ...item, qty: Math.round(item.qty * 10) / 10 });
+    }
+    const order = AISLES.map((a) => a[0]);
+    return {
+      week_start: week, has_menu: true,
+      delivered_count: plan.items.filter((i) => delivered.has(`${i.day}|${i.slot}`)).length,
+      meals: toCook.map((i) => ({ day: i.day, slot: i.slot, name: byId.get(i.meal_id) ? byId.get(i.meal_id).name : 'Plat' })),
+      groups: order.filter((g) => groups.has(g)).map((g) => ({ name: g, items: groups.get(g) })),
+    };
   });
 
   // Menus de la semaine en PDF (A4 paysage, à imprimer ou partager)

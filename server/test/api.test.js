@@ -576,6 +576,21 @@ async function test(name, fn) {
     assert.strictEqual((await anon('GET', '/api/me/program')).status, 401);
     assert.strictEqual((await admin('GET', '/api/me/program')).status, 403);
   });
+  await test('Repas : menu avec repères (livré, noté) et liste de courses sans les repas livrés', async () => {
+    const week = (await client('GET', '/api/me/next-weeks')).data.weeks[1];
+    const m = (await client('GET', `/api/me/menu?week=${week}`)).data;
+    assert.ok(Array.isArray(m.delivered) && Array.isArray(m.logged) && m.today, 'repères de la semaine');
+    assert.ok(m.delivered.length >= 1, 'repas livrés repérés (commandes générées)');
+    const s = (await client('GET', `/api/me/shopping?week=${week}`)).data;
+    assert.strictEqual(s.has_menu, true);
+    const cooked = m.items.filter((i) => !m.delivered.includes(`${i.day}|${i.slot}`)).length;
+    assert.strictEqual(s.meals.length, cooked, 'seuls les repas préparés soi-même');
+    assert.strictEqual(s.delivered_count, m.items.length - cooked);
+    assert.ok(s.groups.every((g) => g.name && g.items.every((it) => it.name && typeof it.qty === 'number')), 'rayons et quantités');
+    const empty = (await client('GET', '/api/me/shopping?week=2020-01-06')).data;
+    assert.strictEqual(empty.has_menu, false);
+    assert.strictEqual((await anon('GET', '/api/me/shopping')).status, 401);
+  });
   await test('Paramètres (prix)', async () => {
     const r = await admin('PUT', '/api/admin/settings', { prices: { bilan: 50000 }, hack: { x: 1 } });
     assert.strictEqual(r.data.prices.bilan, 50000); assert.strictEqual(r.data.hack, undefined);

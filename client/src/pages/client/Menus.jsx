@@ -4,6 +4,8 @@ import { useLoad, todayStr, mondayOf, addDays, fmtShort, fmtDay, DAYS, SLOTS, FO
 import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, useToast, Notice, Badge } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import { MapFrame, parseCoords, hasCoords, coordsText, directionsUrl, getPosition, geoErrorMessage, farFromTana } from '../../ui/map';
+import { Link } from '../../lib/router';
+import RepasTabs from './RepasTabs';
 
 export function MenuWeek({ items, day, setDay }) {
   const byDay = items.filter((i) => i.day === day).sort((a, b) => SLOTS.findIndex((s) => s.key === a.slot) - SLOTS.findIndex((s) => s.key === b.slot));
@@ -32,14 +34,65 @@ export function MenuWeek({ items, day, setDay }) {
   );
 }
 
+// Semaine entière en grille (ordinateur, tablette) : créneaux en lignes, jours en colonnes.
+// Repères : repas livré par Vélona, repas déjà noté dans le journal, jour en cours.
+function WeekGrid({ items, week, today, delivered, logged }) {
+  const slots = SLOTS.filter((s) => items.some((i) => i.slot === s.key));
+  const at = (day, slot) => items.find((i) => i.day === day && i.slot === slot);
+  const isDelivered = new Set(delivered || []);
+  const isLogged = new Set(logged || []);
+  return (
+    <div className="menu-grid-wrap">
+      <table className="menu-grid">
+        <caption className="sr-only">Menus de la semaine du {fmtShort(week)}</caption>
+        <thead>
+          <tr>
+            <td />
+            {DAYS.map((d, i) => {
+              const date = addDays(week, i);
+              return <th key={d} scope="col" className={date === today ? 'is-today' : ''}>{d.slice(0, 3)}. {Number(date.slice(8))}{date === today ? <span className="menu-today">aujourd’hui</span> : null}</th>;
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {slots.map((s) => (
+            <tr key={s.key}>
+              <th scope="row"><span className={`meal-slot slot-${s.key}`}>{s.label}</span></th>
+              {DAYS.map((d, i) => {
+                const it = at(i, s.key);
+                const key = `${i}|${s.key}`;
+                const date = addDays(week, i);
+                return (
+                  <td key={d} className={`${date === today ? 'is-today' : ''}${it ? '' : ' is-empty'}`}>
+                    {it ? (
+                      <>
+                        <strong>{it.meal ? it.meal.name : 'Plat à définir'}</strong>
+                        <span className="menu-marks">
+                          {isDelivered.has(key) ? <span className="menu-mark is-delivered" title="Livré par Vélona"><Icon name="bike" size={14} /><span className="sr-only">Livré par Vélona</span></span> : null}
+                          {isLogged.has(key) ? <span className="menu-mark is-logged" title="Noté dans le journal"><Icon name="check" size={14} /><span className="sr-only">Noté dans le journal</span></span> : null}
+                        </span>
+                      </>
+                    ) : <span className="muted small">—</span>}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function Menus() {
   const [week, setWeek] = useState(mondayOf(todayStr()));
   const today = (new Date(todayStr() + 'T00:00:00Z').getUTCDay() + 6) % 7;
   const [day, setDay] = useState(week === mondayOf(todayStr()) ? today : 0);
   const state = useLoad('/me/menu?week=' + week);
   return (
-    <div className="page">
-      <PageHeader title="Mes menus" subtitle="Préparés par Annick selon votre programme" />
+    <div className="page menus-page">
+      <PageHeader title="Mes repas" subtitle="Menus préparés par Annick selon votre programme" />
+      <RepasTabs />
       <div className="week-nav">
         <button type="button" className="icon-btn" aria-label="Semaine précédente" onClick={() => setWeek(addDays(week, -7))}><Icon name="back" /></button>
         <strong>Semaine du {fmtShort(week)} au {fmtShort(addDays(week, 6))}</strong>
@@ -49,8 +102,16 @@ export default function Menus() {
         {(d) => (d.items.length ? (
           <div className="stack">
             {d.note ? <Notice icon="message"><strong>Le mot d'Annick :</strong> {d.note}</Notice> : null}
-            <MenuWeek items={d.items} day={day} setDay={setDay} />
-            <a className="btn btn-secondary block" href={`/api/me/menu/pdf?week=${week}`} download><Icon name="download" size={18} /> Télécharger la semaine en PDF</a>
+            <div className="menu-legend">
+              <span><span className="menu-mark is-delivered"><Icon name="bike" size={14} /></span>Livré par Vélona</span>
+              <span><span className="menu-mark is-logged"><Icon name="check" size={14} /></span>Noté dans le journal</span>
+            </div>
+            <WeekGrid items={d.items} week={week} today={d.today} delivered={d.delivered} logged={d.logged} />
+            <div className="menu-day-wrap"><MenuWeek items={d.items} day={day} setDay={setDay} /></div>
+            <div className="row-actions">
+              <a className="btn btn-secondary" href={`/api/me/menu/pdf?week=${week}`} download><Icon name="download" size={18} /> Télécharger la semaine en PDF</a>
+              <Link to="/app/courses" className="btn btn-ghost"><Icon name="cart" size={18} /> Ma liste de courses</Link>
+            </div>
           </div>
         ) : <Empty icon="menu" title="Pas encore de menu cette semaine">Annick prépare vos menus après votre bilan. Ils apparaîtront ici.</Empty>)}
       </Async>
@@ -96,7 +157,8 @@ export function Repas() {
 
   return (
     <div className="page">
-      <PageHeader title="Repas livrés" subtitle="Préparés selon votre programme, livrés à Antananarivo" back="/app" />
+      <PageHeader title="Mes repas" subtitle="Repas livrés : formule, livraisons et avis" />
+      <RepasTabs />
       <Async state={state}>
         {(d) => {
           if (!f) return null;

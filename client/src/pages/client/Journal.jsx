@@ -5,6 +5,7 @@ import { Async, Button, Card, Field, PageHeader, Pills, Textarea, useSubmit, use
 import { Icon } from '../../ui/icons';
 import { usePublicContact } from '../../lib/publicContact';
 import MealJournal from '../shared/MealJournal';
+import RepasTabs from './RepasTabs';
 
 // Créneau proposé par défaut selon l'heure
 function slotNow() {
@@ -49,7 +50,8 @@ export default function Journal() {
 
   return (
     <div className="page">
-      <PageHeader title="Mon journal des repas" subtitle={`Photographiez ou décrivez ce que vous mangez : ${practitioner} vous conseille.`} back="/app/suivi" />
+      <PageHeader title="Mes repas" subtitle={`Journal : photographiez ou décrivez ce que vous mangez, ${practitioner} vous conseille.`} />
+      <RepasTabs />
       <div className="stack">
         <form onSubmit={(e) => { e.preventDefault(); add.run(); }}>
           <Card title="Ajouter un repas">
