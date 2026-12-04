@@ -39,6 +39,7 @@ import Menus, { Repas } from "./pages/client/Menus";
 import Rdv from "./pages/client/Rdv";
 import Journal from "./pages/client/Journal";
 import Conseils from "./pages/client/Conseils";
+import Reussites from "./pages/client/Reussites";
 import Profil, { Fiche, Factures } from "./pages/client/Profil";
 import Chat from "./pages/shared/Chat";
 import Visio from "./pages/shared/Visio";
@@ -86,6 +87,7 @@ const CLIENT_ROUTES = [
   ["/app/suivi", Suivi],
   ["/app/checkin", Checkin],
   ["/app/journal", Journal],
+  ["/app/reussites", Reussites],
   ["/app/conseils", Conseils],
   ["/app/conseils/:id", Conseils],
   ["/app/menus", Menus],
@@ -103,6 +105,7 @@ const CLIENT_ROUTES = [
 const NAV = [
   ["/app", "home", "Accueil", "Accueil", []],
   ["/app/suivi", "chart", "Ma progression", "Progrès", ["/app/checkin"]],
+  ["/app/reussites", "star", "Mes réussites", null, []],
   ["/app/menus", "menu", "Repas", "Repas", ["/app/repas", "/app/journal"]],
   ["/app/rdv", "calendar", "Agenda", "Agenda", ["/app/visio"]],
   ["/app/messages", "message", "Messages", "Messages", []],
@@ -110,7 +113,7 @@ const NAV = [
   ["/app/factures", "invoice", "Factures", null, []],
 ];
 // Pages qui profitent de toute la largeur (les autres restent dans une colonne confortable à lire)
-const WIDE_PAGES = ["/app", "/app/suivi"];
+const WIDE_PAGES = ["/app", "/app/suivi", "/app/reussites"];
 
 const initials = (u) => `${(u.first_name || "")[0] || ""}${(u.last_name || "")[0] || ""}`.toUpperCase();
 

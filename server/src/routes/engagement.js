@@ -6,6 +6,8 @@ const { requireAuth } = require('../lib/auth');
 const { pushRole } = require('../lib/push');
 const { notifyWaitlist } = require('../lib/waitlist');
 const { mondayOf } = require('../lib/core');
+const achievements = require('../lib/achievements');
+const messages = require('../lib/messages');
 
 // Habitudes proposées au client. `axes` : questions du test de vitalité (0 à 11) qu'elles aident à améliorer.
 const HABITS = [
@@ -119,6 +121,27 @@ module.exports = (r) => {
   });
   // Annick prévient elle-même la liste (ex. après avoir ajouté des horaires)
   r.post('/api/admin/waitlist/notify', admin, async () => ({ notified: await notifyWaitlist() }));
+
+  // ---------- Réussites ----------
+  r.get('/api/me/achievements', client, async (req) => achievements.evaluate(req.user.id));
+
+  // La célébration a été montrée : elle ne revient pas
+  r.post('/api/me/achievements/seen', client, async (req) => { await achievements.markSeen(req.user.id); return { ok: true }; });
+
+  // Partager une réussite avec Annick : un message du client dans sa conversation (une fois par réussite)
+  r.post('/api/me/achievements/:code/share', client, async (req) => {
+    const code = v.str(req.params.code, 'réussite', { required: true, max: 40 });
+    const badge = achievements.BADGES.find((b) => b.code === code);
+    const row = badge && await db.one('SELECT shared_at FROM client_achievements WHERE client_id = $1 AND code = $2', [req.user.id, code]);
+    if (!row) throw new HttpError(404, 'Réussite introuvable');
+    if (row.shared_at) return { ok: true, already: true };
+    const m = await db.one('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $1, $2) RETURNING *',
+      [req.user.id, `J’ai obtenu la réussite « ${badge.name} » dans mon espace Vélona.`]);
+    messages.created(m);
+    await db.query('UPDATE client_achievements SET shared_at = now(), seen_at = coalesce(seen_at, now()) WHERE client_id = $1 AND code = $2', [req.user.id, code]);
+    pushRole('admin', { title: `Réussite de ${req.user.first_name} ${req.user.last_name}`, body: badge.name, url: `/cockpit/clients/${req.user.id}`, tag: `msg-${req.user.id}` });
+    return { ok: true };
+  });
 
   // ---------- Habitudes du jour ----------
   r.get('/api/me/habits', client, async (req) => {

@@ -506,6 +506,35 @@ async function test(name, fn) {
     const restore = await client('PUT', '/api/me/meals', { formula: before.formula, delivery_days: before.delivery_days, address: before.address, quartier: before.quartier, delivery_lat: before.delivery_lat, delivery_lng: before.delivery_lng, status: before.status === 'pause' ? 'pause' : 'actif' });
     assert.strictEqual(restore.status, 200, JSON.stringify(restore.data));
   });
+  await test('Réussites : badges réels, étapes, célébration unique, partage avec Annick', async () => {
+    let a = (await client('GET', '/api/me/achievements')).data;
+    assert.strictEqual(a.badges.length, 19);
+    const got = (code) => a.badges.find((b) => b.code === code);
+    for (const code of ['premier_checkin', 'premier_repas', 'premier_avis', 'bilan']) assert.ok(got(code).earned, `${code} obtenu`);
+    assert.ok(!got('serie_12').earned && got('serie_12').progress, 'badge à venir avec son avancement');
+    const firstCheckin = (await client('GET', '/api/me/checkins')).data.checkins.slice(-1)[0];
+    assert.strictEqual(new Date(got('premier_checkin').unlocked_at).toISOString().slice(0, 10), new Date(firstCheckin.created_at).toISOString().slice(0, 10), 'vraie date du premier check-in');
+    assert.strictEqual(a.stages[0].state, 'done', 'étape 1 franchie (bilan et premier check-in)');
+    assert.ok(a.stages.filter((s) => s.state === 'now').length === 1, 'une seule étape en cours');
+    // Deux check-ins réels avec une énergie à 4 : « Énergie retrouvée », jalon célébré une fois
+    await client('POST', '/api/me/checkins', { energy: 4 });
+    await client('POST', '/api/me/checkins', { energy: 4 });
+    a = (await client('GET', '/api/me/achievements')).data;
+    assert.ok(got('energie') && a.badges.find((b) => b.code === 'energie').earned, 'énergie retrouvée');
+    assert.strictEqual(a.celebrate && a.celebrate.code, 'energie', 'célébration du jalon');
+    const dash = (await client('GET', '/api/me/dashboard')).data.coaching.achievements;
+    assert.strictEqual(dash.celebrate.code, 'energie'); assert.ok(dash.recent.length >= 1 && dash.recent.length <= 3); assert.ok(dash.earned_count >= 5);
+    assert.strictEqual((await client('POST', '/api/me/achievements/serie_12/share')).status, 404, 'pas de partage d’un badge non obtenu');
+    assert.strictEqual((await client('POST', '/api/me/achievements/inconnu/share')).status, 404);
+    const share = await client('POST', '/api/me/achievements/energie/share'); assert.strictEqual(share.status, 200, JSON.stringify(share.data));
+    assert.strictEqual((await client('POST', '/api/me/achievements/energie/share')).data.already, true, 'partagé une seule fois');
+    const msgs = (await client('GET', '/api/me/messages')).data.messages;
+    assert.ok(msgs.some((m) => m.body === 'J’ai obtenu la réussite « Énergie retrouvée » dans mon espace Vélona.' && m.mine), 'message dans la conversation');
+    await client('POST', '/api/me/achievements/seen');
+    a = (await client('GET', '/api/me/achievements')).data;
+    assert.strictEqual(a.celebrate, null, 'la célébration ne revient pas'); assert.strictEqual(a.unseen_count, 0);
+    assert.strictEqual((await anon('GET', '/api/me/achievements')).status, 401);
+  });
   await test('Paramètres (prix)', async () => {
     const r = await admin('PUT', '/api/admin/settings', { prices: { bilan: 50000 }, hack: { x: 1 } });
     assert.strictEqual(r.data.prices.bilan, 50000); assert.strictEqual(r.data.hack, undefined);
@@ -577,6 +606,7 @@ async function test(name, fn) {
     assert.ok(data.messages.length >= 1); assert.ok(data.factures.length >= 1); assert.strictEqual(data.fiche_de_renseignements.allergies, 'Arachides');
     assert.ok(data.journal_des_repas.some((l) => l.comment === 'Parfait, ajoutez un fruit.'), 'journal des repas inclus');
     assert.ok(data.habitudes.some((h) => h.code === 'eau' && h.jour), 'habitudes incluses');
+    assert.ok(data.reussites.some((r) => r.code === 'premier_checkin'), 'réussites incluses');
     assert.ok(!text.includes('Note privée de travail') && !text.includes('password'), 'ni notes internes ni mot de passe');
   });
   await test('Notifications push : configuration publique, abonnement réservé aux comptes', async () => {

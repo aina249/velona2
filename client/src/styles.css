@@ -6216,3 +6216,297 @@ textarea.input {
     transition: none;
   }
 }
+
+/* ======================================================================
+   Refonte de l'espace client — réussites et célébration
+   ====================================================================== */
+.wins-page h2,
+.wins-card h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.wins-page .eyebrow,
+.wins-card .eyebrow {
+  margin: 0 0 4px;
+}
+.dash-col {
+  gap: 20px;
+}
+
+/* Célébration (une seule fois, sur l'accueil) */
+.celebration {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-start;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--green-dark);
+  color: #fff;
+  animation: celebrate-in 0.45s ease both;
+}
+.celebration .eyebrow {
+  margin: 0 0 4px;
+  color: var(--terra-on-dark-text);
+}
+.celebration h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-head);
+  font-size: clamp(1.4rem, 3vw, 1.8rem);
+  color: #fff;
+}
+.celebration p {
+  margin: 0 0 12px;
+  color: var(--green-on-dark);
+  line-height: 1.5;
+}
+.celebration .grow {
+  flex: 1 1 280px;
+}
+.celebration-icon {
+  width: 68px;
+  height: 68px;
+  flex: none;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--terra-on-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: celebrate-pop 0.6s 0.2s ease both;
+}
+.celebration-more {
+  font-size: 14px;
+}
+.celebration .celebration-link {
+  color: #fff;
+}
+.celebration .celebration-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.celebration-dot {
+  position: absolute;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.celebration-dot.d1 {
+  top: 18px;
+  right: 34px;
+  width: 12px;
+  height: 12px;
+  background: var(--terra-on-dark);
+  transform: rotate(20deg);
+}
+.celebration-dot.d2 {
+  top: 54px;
+  right: 86px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green-on-dark);
+}
+.celebration-dot.d3 {
+  top: 26px;
+  right: 128px;
+  width: 12px;
+  height: 4px;
+  background: var(--terra-on-dark-text);
+  transform: rotate(-30deg);
+}
+@keyframes celebrate-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes celebrate-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* Carte de l'accueil */
+.wins-card {
+  display: flex;
+  flex-direction: column;
+}
+.wins-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wins-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wins-list .grow,
+.wins-next .grow {
+  display: grid;
+  gap: 2px;
+}
+.badge-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--green-pale);
+  color: var(--muted);
+}
+.badge-icon.is-earned {
+  background: var(--terra-soft);
+  color: var(--terra-deep);
+}
+.wins-next {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--green-pale);
+  color: var(--green-text);
+}
+.mini-bar {
+  display: block;
+  height: 6px;
+  border-radius: 9px;
+  background: var(--green-soft);
+  overflow: hidden;
+}
+.mini-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--green);
+  transition: width 0.6s ease;
+}
+
+/* Étapes du parcours */
+.stages-bar {
+  height: 10px;
+  margin: 14px 0 16px;
+}
+.stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.stage.is-now {
+  border: 2px solid var(--green);
+  background: var(--green-pale);
+}
+.stage.is-next {
+  background: var(--green-pale);
+  opacity: 0.85;
+}
+.stage-n {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  background: var(--green);
+  color: #fff;
+}
+.stage.is-next .stage-n {
+  background: var(--line);
+  color: var(--ink-2);
+}
+.stage-state {
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green-text);
+}
+.stage.is-next .stage-state {
+  color: var(--muted);
+}
+
+/* Badges */
+.badges-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+.badge-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--green-pale);
+}
+.badge-tile.is-earned {
+  background: var(--surface);
+  border-color: var(--green-soft);
+}
+.badge-tile .badge-icon {
+  margin-bottom: 4px;
+}
+.badge-date {
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--green-text);
+}
+.badge-progress {
+  margin-top: auto;
+  display: grid;
+  gap: 4px;
+}
+.wins-history {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.wins-history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.wins-history li > span:first-child {
+  width: 110px;
+}
+.wins-shared {
+  background: var(--green-soft);
+  color: var(--green-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebration,
+  .celebration-icon {
+    animation: none;
+  }
+  .mini-bar span {
+    transition: none;
+  }
+}

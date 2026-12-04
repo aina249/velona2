@@ -8,6 +8,7 @@ import { Icon } from '../../ui/icons';
 import { PushPrompt } from '../shared/PushSettings';
 import { TipList } from './Conseils';
 import Onboarding, { useOnboarding } from './Onboarding';
+import { Celebration, AchievementsCard } from './Reussites';
 
 // Tableau de bord du client. Toutes les valeurs viennent de /me/dashboard (données réelles du client) :
 // objectif et progression, mot d'Annick, repas du jour, tâches de la semaine, indicateurs, recommandations.
@@ -242,6 +243,8 @@ export default function Home() {
                 </div>
               </header>
 
+              {c.achievements.celebrate ? <Celebration ach={c.achievements} /> : null}
+
               <Onboarding status={d.onboarding} onboarding={onboarding} />
               {!onboarding.visible ? <PushPrompt /> : null}
 
@@ -264,8 +267,8 @@ export default function Home() {
                 </section>
               ) : null}
 
-              {c.recos.length || hasTips ? (
-                <div className={c.recos.length && hasTips ? 'dash-grid' : ''}>
+              <div className="dash-grid">
+                <div className="stack dash-col">
                   <Recos recos={c.recos} />
                   {hasTips ? (
                     <section className="card dash-tips fade-up" aria-labelledby="tips-title">
@@ -274,7 +277,8 @@ export default function Home() {
                     </section>
                   ) : null}
                 </div>
-              ) : null}
+                <AchievementsCard summary={c.achievements} />
+              </div>
 
               <p className="auth-legal">Conseils en nutrition et hygiène de vie, ne remplace pas un avis médical. En cas de symptôme inquiétant, consultez un médecin.</p>
             </div>
