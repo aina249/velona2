@@ -410,6 +410,49 @@ module.exports = (r) => {
     return { ...row, ...appointments.policy(row, s.agenda) };
   });
 
+  // Questions du client pour Annick, avant un rendez-vous (note du rendez-vous, visible dans son agenda)
+  r.put('/api/me/appointments/:id/note', client, async (req) => {
+    const note = v.str(req.body.note, 'questions', { max: 1000 });
+    const row = await db.one(`UPDATE appointments SET client_note = $1 WHERE id = $2 AND client_id = $3 AND status = 'confirme' AND starts_at > now()
+      RETURNING id, client_note`, [note, v.id(req.params.id), req.user.id]);
+    if (!row) throw new HttpError(400, 'Ce rendez-vous n’est plus modifiable');
+    return row;
+  });
+
+  // Calendrier du mois : rendez-vous, livraisons, check-ins, repas notés et habitudes, jour par jour.
+  // La grille va du lundi de la première semaine au dimanche de la dernière.
+  r.get('/api/me/calendar', client, async (req) => {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(req.query.month || ''));
+    const month = m ? `${m[1]}-${m[2]}` : todayLocal().slice(0, 7);
+    const first = `${month}-01`;
+    const next = new Date(`${first}T12:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1);
+    const last = addDays(next.toISOString().slice(0, 10), -1);
+    const from = mondayOf(first);
+    const to = addDays(mondayOf(last), 6);
+    const id = req.user.id;
+    const tz = config.timezone;
+    const [appts, orders, checkins, meals, habits] = await Promise.all([
+      db.many(`SELECT id, starts_at, to_char(starts_at AT TIME ZONE $4, 'YYYY-MM-DD') AS day, format, kind, status, client_note FROM appointments
+        WHERE client_id = $1 AND status <> 'annule' AND (starts_at AT TIME ZONE $4)::date BETWEEN $2 AND $3 ORDER BY starts_at`, [id, from, to, tz]),
+      db.many(`SELECT id, to_char(delivery_date, 'YYYY-MM-DD') AS day, status, jsonb_array_length(items)::int AS count FROM meal_orders
+        WHERE client_id = $1 AND delivery_date BETWEEN $2 AND $3 ORDER BY delivery_date`, [id, from, to]),
+      db.many(`SELECT DISTINCT to_char(created_at AT TIME ZONE $4, 'YYYY-MM-DD') AS day FROM checkins
+        WHERE client_id = $1 AND (created_at AT TIME ZONE $4)::date BETWEEN $2 AND $3`, [id, from, to, tz]),
+      db.many(`SELECT to_char(eaten_on, 'YYYY-MM-DD') AS day, count(*)::int AS n FROM meal_logs
+        WHERE client_id = $1 AND eaten_on BETWEEN $2 AND $3 GROUP BY eaten_on`, [id, from, to]),
+      db.many(`SELECT to_char(l.day, 'YYYY-MM-DD') AS day, count(*)::int AS n FROM habit_logs l JOIN client_habits h ON h.id = l.habit_id
+        WHERE h.client_id = $1 AND l.day BETWEEN $2 AND $3 GROUP BY l.day`, [id, from, to]),
+    ]);
+    const days = {};
+    const at = (d) => (days[d] = days[d] || { appointments: [], deliveries: [], checkin: false, meals: 0, habits: 0 });
+    for (const a of appts) at(a.day).appointments.push({ id: a.id, starts_at: a.starts_at, format: a.format, kind: a.kind, status: a.status, client_note: a.client_note });
+    for (const o of orders) at(o.day).deliveries.push({ id: o.id, status: o.status, count: o.count });
+    for (const c of checkins) at(c.day).checkin = true;
+    for (const x of meals) at(x.day).meals = x.n;
+    for (const x of habits) at(x.day).habits = x.n;
+    return { month, first, last, from, to, today: todayLocal(), days };
+  });
+
   // Fichier à ouvrir avec l'agenda du téléphone (Google Agenda, Calendrier iOS, Outlook…)
   r.get('/api/me/appointments/:id/calendar.ics', client, async (req, res) => {
     const a = await db.one('SELECT * FROM appointments WHERE id = $1 AND client_id = $2', [v.id(req.params.id), req.user.id]);

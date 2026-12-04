@@ -6510,3 +6510,212 @@ textarea.input {
     transition: none;
   }
 }
+
+/* ======================================================================
+   Refonte de l'espace client — agenda
+   ====================================================================== */
+.cal-wrap h2,
+.agenda-cols h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.cal-wrap .eyebrow {
+  margin: 0 0 4px;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.cal-head .btn {
+  width: 44px;
+  padding: 0;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.cal-dow {
+  margin-bottom: 6px;
+}
+.cal-dow span {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cal-cell {
+  min-height: 64px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.cal-cell:hover {
+  border-color: var(--green);
+}
+.cal-cell:focus-visible {
+  outline: 3px solid var(--green-soft);
+  outline-offset: 2px;
+}
+.cal-cell.is-out {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.cal-cell.is-today {
+  border: 2px solid var(--terra);
+  background: var(--terra-soft);
+}
+.cal-cell.is-selected {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  opacity: 1;
+}
+.cal-n {
+  font-weight: 700;
+  font-size: 14px;
+}
+.cal-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cal-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.cal-dot.is-appt {
+  background: var(--green);
+}
+.cal-dot.is-delivery {
+  background: var(--info);
+}
+.cal-dot.is-checkin {
+  background: var(--terra);
+}
+.cal-dot.is-meal {
+  background: var(--green-soft);
+  border: 1px solid var(--green-text);
+  box-sizing: border-box;
+}
+.cal-cell.is-selected .cal-dot {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 560px) {
+  .cal-grid {
+    gap: 4px;
+  }
+  .cal-cell {
+    min-height: 48px;
+    padding: 6px 4px;
+    align-items: center;
+  }
+  .cal-dot {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+/* Détail du jour */
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cal-events {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cal-event {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.cal-event .grow {
+  display: grid;
+  gap: 4px;
+}
+.cal-event .row-actions {
+  margin-top: 6px;
+}
+.cal-event-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--green-pale);
+  color: var(--green-text);
+}
+.cal-event.is-appt {
+  border-color: var(--green);
+  background: var(--green-pale);
+}
+.cal-event.is-appt .cal-event-icon {
+  background: var(--green);
+  color: #fff;
+}
+.cal-event.is-delivery .cal-event-icon {
+  background: var(--info-soft);
+  color: var(--info);
+}
+.cal-event.is-checkin .cal-event-icon {
+  background: var(--terra-soft);
+  color: var(--terra-deep);
+}
+.cal-note {
+  display: block;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px dashed var(--line-2);
+  font-size: 14px;
+  white-space: pre-line;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-cell {
+    transition: none;
+  }
+}

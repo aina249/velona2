@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { api, post } from '../../lib/api';
+import { api, post, put } from '../../lib/api';
 import { useRoute } from '../../lib/router';
 import { useLoad, fmtDateTime, fmtDate, APPT_STATUS } from '../../lib/util';
 import { Async, Button, ButtonLink, Card, Empty, Field, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
+import AgendaCalendar from './Calendar';
 
 const KIND = { bilan: 'Bilan nutritionnel', suivi: 'Consultation de suivi' };
 const FORMATS = [['cabinet', 'Au cabinet'], ['visio', 'En visio']];
@@ -64,22 +65,45 @@ function RescheduleModal({ appt, slots, onClose, onDone }) {
   );
 }
 
+// Questions préparées pour Annick (note du rendez-vous, qu'elle voit dans son agenda avant la consultation)
+function QuestionsModal({ appt, onClose, onDone }) {
+  const [note, setNote] = useState(appt.client_note || '');
+  const { run, busy } = useSubmit(async () => { await put(`/me/appointments/${appt.id}/note`, { note }); onDone(); }, { success: 'Questions enregistrées' });
+  return (
+    <Modal title="Mes questions pour Annick" onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button icon="check" loading={busy} onClick={() => run()}>Enregistrer</Button></>}>
+      <div className="stack">
+        <p className="muted">{KIND[appt.kind]} · {fmtDateTime(appt.starts_at)}</p>
+        <Field label="Vos questions et vos ressentis">
+          <Textarea rows={6} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="Ex. Comment garder mon énergie les jours de réunion ? Puis-je remplacer le riz du soir ?" />
+        </Field>
+        <p className="muted small">Annick les lit avant le rendez-vous. Elle voit aussi votre dernier check-in et votre journal des repas.</p>
+      </div>
+    </Modal>
+  );
+}
+
 export default function Rdv() {
   const { query } = useRoute();
   const state = useLoad('/me/appointments');
   const [f, setF] = useState({ kind: 'bilan', format: 'cabinet', starts_at: null, note: '' });
   const [booked, setBooked] = useState(null);
   const [moving, setMoving] = useState(null);
+  const [asking, setAsking] = useState(null); // rendez-vous dont on prépare les questions
+  const [calKey, setCalKey] = useState(0); // recharge le calendrier après une modification
+  const refresh = () => { state.reload(); setCalKey((k) => k + 1); };
   const book = useSubmit(async () => {
     const a = await post('/me/appointments', { starts_at: f.starts_at, format: f.format, kind: f.kind, note: f.note });
-    setBooked(a); setF({ ...f, starts_at: null, note: '' }); state.reload();
+    setBooked(a); setF({ ...f, starts_at: null, note: '' }); refresh();
   });
-  const cancel = useSubmit(async (id) => { await post(`/me/appointments/${id}/cancel`); state.reload(); }, { success: 'Rendez-vous annulé' });
+  const cancel = useSubmit(async (id) => { await post(`/me/appointments/${id}/cancel`); refresh(); }, { success: 'Rendez-vous annulé' });
 
   return (
     <div className="page">
-      <PageHeader title="Rendez-vous" subtitle="Au cabinet ou en visio" back="/app" />
+      <PageHeader title="Mon agenda" subtitle="Rendez-vous, livraisons et suivi, jour par jour" />
       {query.bienvenue ? <Notice icon="heart"><strong>Bienvenue chez Vélona !</strong> Réservez votre bilan : c'est le point de départ de votre programme.</Notice> : null}
+      <AgendaCalendar onQuestions={setAsking} refreshKey={calKey} />
       <Async state={state}>
         {({ appointments, slots, rules }) => {
           const upcoming = appointments.filter((a) => a.status === 'confirme' && new Date(a.starts_at) > new Date()).reverse();
@@ -99,8 +123,10 @@ export default function Rdv() {
                 </Card>
               ) : null}
 
+              <div className="dash-grid agenda-cols">
+              <div className="stack">
               {upcoming.length ? (
-                <Card title="À venir" pad={false}>
+                <Card title="Mes prochains rendez-vous" pad={false}>
                   <ul className="list">
                     {upcoming.map((a) => (
                       <li key={a.id} className="list-row appt-row">
@@ -109,12 +135,14 @@ export default function Rdv() {
                           <strong>{fmtDateTime(a.starts_at)}</strong>
                           <p className="muted small">{KIND[a.kind]} · {a.format === 'visio' ? 'visio (salle ouverte 15 min avant)' : 'cabinet'}</p>
                           {a.rescheduled_from ? <p className="muted small">Déplacé · initialement le {fmtDateTime(a.rescheduled_from)}</p> : null}
+                          {a.client_note ? <p className="cal-note">Vos questions : « {a.client_note} »</p> : null}
                           <a className="link small appt-ics" href={icsUrl(a.id)} download><Icon name="calendar" size={14} /> Ajouter à mon agenda</a>
                           {!a.can_cancel ? <p className="appt-hint">Moins de {rules.change_notice_hours} h avant : pour toute modification, écrivez à Annick.</p>
                             : !a.can_reschedule ? <p className="appt-hint">Déjà déplacé{rules.max_reschedules > 1 ? ` ${rules.max_reschedules} fois` : ''} : pour un autre horaire, écrivez à Annick.</p> : null}
                         </div>
                         <div className="row-actions">
                           {a.format === 'visio' ? <ButtonLink to={`/app/visio/${a.id}`} size="sm" icon="video">Rejoindre</ButtonLink> : null}
+                          <Button variant="secondary" size="sm" icon="edit" onClick={() => setAsking(a)}>{a.client_note ? 'Mes questions' : 'Préparer mes questions'}</Button>
                           {a.can_reschedule ? <Button variant="secondary" size="sm" onClick={() => setMoving(a)}>Déplacer</Button> : null}
                           {a.can_cancel ? <Button variant="ghost" size="sm" loading={cancel.busy} onClick={() => { if (confirm('Annuler ce rendez-vous ?')) cancel.run(a.id); }}>Annuler</Button> : null}
                           {!a.can_cancel ? <ButtonLink to="/app/messages" variant="ghost" size="sm" icon="message">Écrire</ButtonLink> : null}                        </div>
@@ -145,6 +173,8 @@ export default function Rdv() {
                 </div>
               </Card>}
 
+              </div>
+              <div className="stack">
               <WaitlistCard noSlots={!slots.length} />
 
               {past.length ? (
@@ -159,7 +189,10 @@ export default function Rdv() {
                   </ul>
                 </Card>
               ) : null}
-              {moving ? <RescheduleModal appt={moving} slots={slots} onClose={() => setMoving(null)} onDone={() => { setMoving(null); state.reload(); }} /> : null}
+              </div>
+              </div>
+              {moving ? <RescheduleModal appt={moving} slots={slots} onClose={() => setMoving(null)} onDone={() => { setMoving(null); refresh(); }} /> : null}
+              {asking ? <QuestionsModal appt={asking} onClose={() => setAsking(null)} onDone={() => { setAsking(null); refresh(); }} /> : null}
             </div>
           );
         }}

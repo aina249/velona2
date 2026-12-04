@@ -535,6 +535,31 @@ async function test(name, fn) {
     assert.strictEqual(a.celebrate, null, 'la célébration ne revient pas'); assert.strictEqual(a.unseen_count, 0);
     assert.strictEqual((await anon('GET', '/api/me/achievements')).status, 401);
   });
+  await test('Agenda : questions pour Annick et calendrier du mois', async () => {
+    const appts = (await client('GET', '/api/me/appointments')).data.appointments;
+    const visio = appts.find((a) => a.id === visioId);
+    assert.ok(visio && visio.status === 'confirme', 'rendez-vous visio à venir');
+    const q = 'Comment garder mon énergie les jours de réunion ?';
+    const r = await client('PUT', `/api/me/appointments/${visioId}/note`, { note: q });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.strictEqual(r.data.client_note, q);
+    assert.strictEqual((await client('PUT', `/api/me/appointments/${visioId}/note`, { note: 'x'.repeat(1001) })).status, 400, 'trop long');
+    assert.strictEqual((await anon('PUT', `/api/me/appointments/${visioId}/note`, { note: 'x' })).status, 401);
+    const past = appts.find((a) => a.status !== 'confirme');
+    if (past) assert.strictEqual((await client('PUT', `/api/me/appointments/${past.id}/note`, { note: 'x' })).status, 400, 'rendez-vous passé ou annulé');
+    const seen = (await admin('GET', '/api/admin/appointments?from=2020-01-01&to=2030-12-31')).data.appointments.find((a) => a.id === visioId);
+    assert.strictEqual(seen.client_note, q, 'questions visibles dans l’agenda d’Annick');
+    // Calendrier du mois du rendez-vous
+    const local = new Intl.DateTimeFormat('en-CA', { timeZone: 'Indian/Antananarivo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(visio.starts_at));
+    const cal = (await client('GET', `/api/me/calendar?month=${local.slice(0, 7)}`)).data;
+    assert.strictEqual(cal.month, local.slice(0, 7)); assert.ok(cal.from <= cal.first && cal.to >= cal.last, 'grille complète du lundi au dimanche');
+    assert.ok(cal.days[local] && cal.days[local].appointments.some((a) => a.id === visioId && a.client_note === q), 'rendez-vous du jour');
+    // Calendrier du mois en cours : check-in et repas notés aujourd'hui
+    const now = (await client('GET', '/api/me/calendar')).data;
+    assert.ok(now.days[now.today] && now.days[now.today].checkin, 'check-in du jour');
+    assert.ok(now.days[now.today].meals >= 1, 'repas notés du jour');
+    assert.strictEqual((await client('GET', '/api/me/calendar?month=nimporte')).data.month, now.month, 'mois invalide : mois en cours');
+    assert.strictEqual((await anon('GET', '/api/me/calendar')).status, 401);
+  });
   await test('Paramètres (prix)', async () => {
     const r = await admin('PUT', '/api/admin/settings', { prices: { bilan: 50000 }, hack: { x: 1 } });
     assert.strictEqual(r.data.prices.bilan, 50000); assert.strictEqual(r.data.hack, undefined);
