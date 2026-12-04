@@ -14,6 +14,7 @@ const appointments = require('../lib/appointments');
 const documents = require('../lib/documents');
 const video = require('../lib/video');
 const { slotFreed } = require('../lib/waitlist');
+const coaching = require('../lib/coaching');
 const { RATE_DAYS } = require('./engagement');
 
 const client = requireAuth('client');
@@ -135,10 +136,24 @@ module.exports = (r) => {
     const nextDelivery = sub && sub.status === 'actif'
       ? await db.one(`SELECT delivery_date, status, jsonb_array_length(items)::int AS count FROM meal_orders WHERE client_id = $1 AND delivery_date >= $2 AND status <> 'saute' ORDER BY delivery_date LIMIT 1`, [id, todayLocal()])
       : null;
+    const checkinDue = daysSince === null || daysSince >= 6;
+    // Accompagnement : série, mot d'Annick, repas du jour, tâches, indicateurs, recommandations
+    const allDates = (await db.many('SELECT created_at FROM checkins WHERE client_id = $1 ORDER BY created_at DESC LIMIT 400', [id])).map((c) => coaching.localDate(c.created_at));
+    const [annick, today, todo, recos, kpis] = await Promise.all([
+      coaching.annickWord(id),
+      coaching.todayMeals(id),
+      coaching.weekTodo(id, { checkinDue, daysSince, skipPolicy, unread: unread.n }),
+      coaching.recommendations(id, { checkins, nextAppt }),
+      coaching.indicators(id, { checkins }),
+    ]);
+    const programWeek = program
+      ? { current: Math.min(Math.floor((Date.parse(todayLocal()) - Date.parse(program.start_date)) / (7 * 86400000)) + 1, Math.ceil(parseInt(program.kind, 10) / 7)), total: Math.ceil(parseInt(program.kind, 10) / 7) }
+      : null;
     return {
       program, progress: progress(program, checkins), checkins: checkins.reverse(), next_appointment: nextAppt, subscription: sub,
       next_delivery: nextDelivery, unread_messages: unread.n, pending_invoices: pending,
-      checkin_due: daysSince === null || daysSince >= 6, days_since_checkin: daysSince,
+      checkin_due: checkinDue, days_since_checkin: daysSince,
+      coaching: { streak: coaching.weekStreak(allDates), annick, today, todo, recos, kpis, program_week: programWeek },
       checkin_fields: profile ? profile.checkin_fields : ['weight', 'waist', 'energy', 'sleep'],
       // Étapes du parcours de démarrage (affiché sur l'accueil tant qu'il n'est pas terminé)
       onboarding: {

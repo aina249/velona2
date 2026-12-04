@@ -349,6 +349,25 @@ async function test(name, fn) {
     const r = await admin('POST', `/api/admin/checkins/${c.id}/review`, { note: 'Très bien, continuez !' }); assert.ok(r.data.reviewed_at);
     const m = await client('GET', '/api/me/messages'); assert.ok(m.data.messages.some((x) => x.body === 'Très bien, continuez !'));
   });
+  await test('Accueil : accompagnement calculé à partir des données réelles', async () => {
+    const d = (await client('GET', '/api/me/dashboard')).data;
+    const c = d.coaching;
+    assert.ok(c, 'bloc coaching présent');
+    assert.strictEqual(c.annick.body, 'Très bien, continuez !', 'dernier mot d’Annick');
+    assert.ok(c.streak.weeks >= 1 && c.streak.this_week_done, 'série : check-in fait cette semaine');
+    assert.deepStrictEqual(c.program_week, { current: 1, total: 13 }, 'semaine du programme 90 jours');
+    assert.strictEqual(c.today.has_menu, true, 'menu de la semaine composé par Annick');
+    assert.deepStrictEqual(c.today.items.map((i) => i.slot), ['dejeuner', 'diner'], 'repas du jour dans l’ordre');
+    assert.ok(Array.isArray(c.todo) && c.todo.every((t) => t.title && t.to), 'tâches avec lien');
+    assert.ok(c.recos.length <= 3 && c.recos.every((r) => r.why && r.title && r.to), 'recommandations expliquées');
+    assert.strictEqual(typeof c.kpis.journal_7d.n, 'number');
+    const fresh = agent();
+    await fresh('POST', '/api/auth/register', { first_name: 'Vide', last_name: 'Test', email: `vide${Date.now()}@velona.test`, phone: '1', password: 'motdepasse123', consent: true });
+    const e = (await fresh('GET', '/api/me/dashboard')).data.coaching;
+    assert.strictEqual(e.annick, null); assert.strictEqual(e.streak.weeks, 0); assert.strictEqual(e.today.has_menu, false); assert.strictEqual(e.program_week, null);
+    assert.ok(e.todo.some((t) => t.kind === 'checkin'), 'nouveau client : check-in à faire');
+    assert.ok(e.recos.some((r) => r.to === '/app/journal'), 'nouveau client : journal suggéré');
+  });
   await test('Fiches conseils : brouillons invisibles, publication, lecture par le client', async () => {
     const all = (await admin('GET', '/api/admin/tips')).data.tips;
     assert.ok(all.length >= 3, 'fiches de départ présentes');

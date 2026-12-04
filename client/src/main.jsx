@@ -97,61 +97,86 @@ const CLIENT_ROUTES = [
   ["/app/fiche", Fiche],
   ["/app/factures", Factures],
 ];
+// Navigation de l'espace client : [adresse, icône, libellé, libellé court (barre du bas), adresses rattachées]
+// Toutes les rubriques sont visibles dans le menu latéral (ordinateur, tablette) ; la barre du bas
+// (téléphone) garde les 5 plus utilisées, le reste passe par l'avatar (Profil) et l'accueil.
 const NAV = [
-  ["/app", "home", "Accueil"],
-  ["/app/suivi", "chart", "Suivi"],
-  ["/app/menus", "menu", "Menus"],
-  ["/app/messages", "message", "Messages"],
-  ["/app/profil", "user", "Profil"],
+  ["/app", "home", "Accueil", "Accueil", []],
+  ["/app/suivi", "chart", "Ma progression", "Progrès", ["/app/checkin"]],
+  ["/app/menus", "menu", "Repas", "Repas", ["/app/repas", "/app/journal"]],
+  ["/app/rdv", "calendar", "Agenda", "Agenda", ["/app/visio"]],
+  ["/app/messages", "message", "Messages", "Messages", []],
+  ["/app/conseils", "leaf", "Conseils", null, []],
+  ["/app/factures", "invoice", "Factures", null, []],
 ];
+// Pages qui profitent de toute la largeur (les autres restent dans une colonne confortable à lire)
+const WIDE_PAGES = ["/app"];
+
+const initials = (u) => `${(u.first_name || "")[0] || ""}${(u.last_name || "")[0] || ""}`.toUpperCase();
 
 function ClientShell() {
   const { path } = useRoute();
+  const { user } = useAuth();
   const route = CLIENT_ROUTES.find(([p]) => matchPath(p, path));
   const Page = route ? route[1] : InnerNotFound; // adresse inconnue dans l'espace client : page 404
-  const active = (p) => (p === "/app" ? path === "/app" : path.startsWith(p));
+  const active = ([p, , , , also]) =>
+    p === "/app" ? path === "/app" : path.startsWith(p) || also.some((a) => path.startsWith(a));
   const unread = useUnread("client");
   const badge = (p) =>
     p === "/app/messages" && unread ? (
       <span className="nav-badge" aria-label={`${unread} non lu${unread > 1 ? "s" : ""}`}>{unread > 9 ? "9+" : unread}</span>
     ) : null;
+  const profileOn = path.startsWith("/app/profil") || path.startsWith("/app/fiche");
   return (
     <div className="client-shell">
+      <aside className="client-side" aria-label="Menu de l’espace client">
+        <Link to="/app" className="brand client-side-brand" aria-label="Vélona, accueil">
+          <img src="/symbol.png" alt="" width="32" height="32" />
+          <img src="/wordmark.png" alt="Vélona" height="22" />
+        </Link>
+        <nav className="client-side-nav" aria-label="Navigation">
+          {NAV.map((item) => {
+            const [p, icon, label] = item;
+            const on = active(item);
+            return (
+              <Link key={p} to={p} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>
+                <Icon name={icon} size={20} />
+                <span className="grow">{label}</span>
+                {badge(p)}
+              </Link>
+            );
+          })}
+        </nav>
+        <Link to="/app/profil" className={`client-side-profile${profileOn ? " on" : ""}`} aria-current={profileOn ? "page" : undefined}>
+          <span className="client-avatar" aria-hidden="true">{initials(user)}</span>
+          <span className="grow"><strong>{user.first_name} {user.last_name}</strong><span className="muted small">Mon profil</span></span>
+        </Link>
+      </aside>
+
       <header className="client-top">
         <Link to="/app" className="brand" aria-label="Vélona, accueil">
           <img src="/symbol.png" alt="" width="30" height="30" />
           <img src="/wordmark.png" alt="Vélona" height="22" />
         </Link>
-        <nav className="client-top-nav" aria-label="Navigation">
-          {NAV.map(([p, icon, label]) => (
-            <Link
-              key={p}
-              to={p}
-              className={active(p) ? "on" : ""}
-              aria-current={active(p) ? "page" : undefined}
-            >
-              {label}
-              {badge(p)}
-            </Link>
-          ))}
-        </nav>
+        <Link to="/app/profil" className="client-avatar client-top-avatar" aria-label="Mon profil">{initials(user)}</Link>
       </header>
-      <main className="client-main">
+
+      <main className={`client-main${WIDE_PAGES.includes(path) ? " is-wide" : ""}`}>
         <Page />
       </main>
+
       <nav className="bottom-nav" aria-label="Navigation principale">
-        {NAV.map(([p, icon, label]) => (
-          <Link
-            key={p}
-            to={p}
-            className={active(p) ? "on" : ""}
-            aria-current={active(p) ? "page" : undefined}
-          >
-            <Icon name={icon} size={22} />
-            <span>{label}</span>
-            {badge(p)}
-          </Link>
-        ))}
+        {NAV.filter((item) => item[3]).map((item) => {
+          const [p, icon, , short] = item;
+          const on = active(item);
+          return (
+            <Link key={p} to={p} className={on ? "on" : ""} aria-current={on ? "page" : undefined}>
+              <Icon name={icon} size={22} />
+              <span>{short}</span>
+              {badge(p)}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );
