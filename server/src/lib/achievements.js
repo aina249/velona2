@@ -171,13 +171,18 @@ const BADGES = [
       const half = Math.ceil(days / 2);
       return { done: elapsed >= half, at: elapsed >= half ? addDays(x.program.start_date, half) + 'T09:00:00Z' : null, progress: `Jour ${Math.min(elapsed, half)} sur ${half}`, pct: Math.round((Math.min(elapsed, half) / half) * 100) };
     } },
-  { code: 'programme_fini', cat: 'parcours', icon: 'star', name: 'Programme terminé', rule: 'Votre programme mené jusqu’au bout.', milestone: true,
+  { code: 'programme_fini', cat: 'parcours', icon: 'star', name: 'Programme terminé', rule: 'Votre programme mené jusqu’au bout, avec un check-in dans ses 2 dernières semaines.', milestone: true,
     check: (x) => {
       if (!x.program) return { done: false, progress: 'Avec votre programme', pct: 0 };
       const days = parseInt(x.program.kind, 10);
       const elapsed = Math.max(0, Math.round((Date.parse(x.today) - Date.parse(x.program.start_date)) / 86400000));
-      const done = x.program.end_date <= x.today;
-      return { done, at: done ? x.program.end_date + 'T09:00:00Z' : null, progress: `Jour ${Math.min(elapsed, days)} sur ${days}`, pct: Math.round((Math.min(elapsed, days) / days) * 100) };
+      const ended = x.program.end_date <= x.today;
+      // Le temps qui passe ne suffit pas : un check-in entre 13 jours avant la fin et 7 jours après
+      const lastCheck = x.dates.filter((d) => d >= addDays(x.program.end_date, -13) && d <= addDays(x.program.end_date, 7)).sort()[0];
+      const done = ended && !!lastCheck;
+      const day = Math.min(elapsed + 1, days); // le jour du début est le jour 1
+      return { done, at: done ? (lastCheck > x.program.end_date ? lastCheck : x.program.end_date) + 'T09:00:00Z' : null,
+        progress: ended && !done ? 'Un check-in pour clore votre programme' : `Jour ${day} sur ${days}`, pct: ended && !done ? 95 : Math.round((day / days) * 100) };
     } },
 ];
 

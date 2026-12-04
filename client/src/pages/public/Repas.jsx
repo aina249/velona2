@@ -1,7 +1,7 @@
 import React from "react";
 import { ButtonLink } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
-import { whatsappLink, usePublicContact, usePublicPrices } from "../../lib/publicContact";
+import { whatsappLink, usePublicContact, usePublicPrices, deliveryDaysText } from "../../lib/publicContact";
 import { mga } from "../../lib/util";
 import PublicFooter from "./PublicFooter";
 import PublicHeader from "./PublicHeader";
@@ -59,7 +59,8 @@ const MENUS = [
 ];
 
 export default function Repas() {
-  usePublicContact(); // réaffiche les liens WhatsApp quand les coordonnées arrivent
+  const contact = usePublicContact(); // liens WhatsApp, jours et zone de livraison (Paramètres)
+  const days = deliveryDaysText(contact.deliveryDays);
   const prices = usePublicPrices() || {}; // Paramètres → Tarifs ; 0 = prix non publié
   const published = FORMULES.some((f) => prices[f.key] > 0);
   return (
@@ -130,7 +131,7 @@ export default function Repas() {
               <article className="fade-up">
                 <p>3</p>
                 <h3>On vous livre</h3>
-                <span>Le lundi et le jeudi, chez vous ou au bureau, à Antananarivo centre.</span>
+                <span>{days.charAt(0).toUpperCase() + days.slice(1)}, chez vous ou au bureau, à {contact.deliveryArea}.</span>
               </article>
             </div>
           </div>

@@ -355,7 +355,7 @@ async function test(name, fn) {
     assert.ok(c, 'bloc coaching présent');
     assert.strictEqual(c.annick.body, 'Très bien, continuez !', 'dernier mot d’Annick');
     assert.ok(c.streak.weeks >= 1 && c.streak.this_week_done, 'série : check-in fait cette semaine');
-    assert.deepStrictEqual(c.program_week, { current: 1, total: 13 }, 'semaine du programme 90 jours');
+    assert.deepStrictEqual(c.program_week, { current: 1, total: 12 }, 'semaine du programme 90 jours : 12 check-ins');
     assert.strictEqual(c.today.has_menu, true, 'menu de la semaine composé par Annick');
     assert.deepStrictEqual(c.today.items.map((i) => i.slot), ['dejeuner', 'diner'], 'repas du jour dans l’ordre');
     assert.ok(Array.isArray(c.todo) && c.todo.every((t) => t.title && t.to), 'tâches avec lien');
@@ -565,8 +565,9 @@ async function test(name, fn) {
     assert.strictEqual(r.status, 200, JSON.stringify(r.data));
     const d = r.data;
     assert.strictEqual(d.program.kind, '90'); assert.strictEqual(d.program.goal_label, '-6 kg en 90 jours');
-    assert.strictEqual(d.timeline.total_days, 90); assert.strictEqual(d.timeline.weeks, 13); assert.strictEqual(d.timeline.week, 1);
+    assert.strictEqual(d.timeline.total_days, 90); assert.strictEqual(d.timeline.weeks, 12); assert.strictEqual(d.timeline.week, 1);
     assert.deepStrictEqual(d.timeline.milestones.map((m) => m.key), ['debut', 'mi', 'fin']);
+    assert.strictEqual(d.timeline.milestones[2].title, 'Bilan final et plan de maintien', 'jalon promis pour 90 jours');
     assert.ok(d.timeline.milestones[0].done && !d.timeline.milestones[1].done && !d.timeline.milestones[2].done, 'jalons dans le bon état');
     assert.ok(d.progress && typeof d.progress.pct === 'number', 'avancement vers l’objectif');
     assert.ok(d.next_appointment && d.next_appointment.id === visioId, 'prochain rendez-vous');

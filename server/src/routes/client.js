@@ -124,6 +124,16 @@ function aisle(name) {
   return best || 'Épicerie';
 }
 
+// Semaines d'un programme, comme sur la page Programmes : 30 j = 4 check-ins, 60 j = 8, 90 j = 12
+const programWeeks = (kind) => Math.floor(parseInt(kind, 10) / 7);
+
+// Jalons de la frise : seulement ce que chaque programme promet (page Programmes du site)
+const MILESTONES = {
+  30: { mi: 'Mi-parcours', fin: 'Fin du programme' },
+  60: { mi: 'Bilan de mi-parcours', fin: 'Fin du programme' },
+  90: { mi: 'Mi-parcours', fin: 'Bilan final et plan de maintien' },
+};
+
 // Repas livrés par Vélona et repas déjà notés dans le journal, pour une semaine (« jour|créneau », jour 0 = lundi)
 async function weekMarks(clientId, week) {
   const [orders, logs] = await Promise.all([
@@ -186,7 +196,7 @@ module.exports = (r) => {
     const achSummary = { celebrate: ach.celebrate, facts: ach.facts, unseen_count: ach.unseen_count, recent: earnedList.slice(0, 3), next: nextBadge,
       earned_count: earnedList.length, total: ach.badges.length, stage: ach.stages.find((s) => s.state === 'now') || null };
     const programWeek = program
-      ? { current: Math.min(Math.floor((Date.parse(todayLocal()) - Date.parse(program.start_date)) / (7 * 86400000)) + 1, Math.ceil(parseInt(program.kind, 10) / 7)), total: Math.ceil(parseInt(program.kind, 10) / 7) }
+      ? { current: Math.min(Math.floor((Date.parse(todayLocal()) - Date.parse(program.start_date)) / (7 * 86400000)) + 1, programWeeks(program.kind)), total: programWeeks(program.kind) }
       : null;
     return {
       program, progress: progress(program, checkins), checkins: checkins.reverse(), next_appointment: nextAppt, subscription: sub,
@@ -248,11 +258,11 @@ module.exports = (r) => {
       progress: progress(current, checkins),
       timeline: {
         today, total_days: totalDays, elapsed_days: elapsed, pct: Math.round((elapsed / totalDays) * 100),
-        week: Math.min(Math.floor(elapsed / 7) + 1, Math.ceil(totalDays / 7)), weeks: Math.ceil(totalDays / 7),
+        week: Math.min(Math.floor(elapsed / 7) + 1, programWeeks(current.kind)), weeks: programWeeks(current.kind),
         milestones: [
           { key: 'debut', title: 'Début du programme', date: current.start_date, done: true },
-          { key: 'mi', title: 'Mi-parcours', date: half, done: today >= half },
-          { key: 'fin', title: 'Fin du programme et plan de maintien', date: current.end_date, done: today >= current.end_date },
+          { key: 'mi', title: MILESTONES[current.kind].mi, date: half, done: today >= half },
+          { key: 'fin', title: MILESTONES[current.kind].fin, date: current.end_date, done: today >= current.end_date },
         ],
       },
     };

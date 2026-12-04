@@ -44,8 +44,8 @@ export default function Home() {
               <p className="vac-stat-label">un suivi régulier</p>
             </div>
             <div>
-              <p className="vac-stat-value">100 %</p>
-              <p className="vac-stat-label">produits locaux</p>
+              <p className="vac-stat-value">30–90 j</p>
+              <p className="vac-stat-label">un programme à votre rythme</p>
             </div>
           </div>
         </div>

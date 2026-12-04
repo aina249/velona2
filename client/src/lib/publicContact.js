@@ -14,7 +14,10 @@ const EMPTY = {
   whatsappNumber: "",
   email: "",
   deliveryArea: "Antananarivo",
+  deliveryDays: ["lundi", "jeudi"],
 };
+
+const WEEK = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
 let current = null;
 let currentPrices = null; // tarifs en Ariary (Paramètres → Tarifs) ; 0 = non publié
@@ -36,6 +39,9 @@ function toContact(settings) {
     whatsappNumber: whatsapp.replace(/\D/g, ""),
     email: (c.email || "").trim(),
     deliveryArea: quartiers.length ? `Antananarivo (${quartiers.join(", ")})` : EMPTY.deliveryArea,
+    // Paramètres → Livraison ; dans l'ordre de la semaine
+    deliveryDays: (((settings && settings.delivery && settings.delivery.days) || []).length ? settings.delivery.days : EMPTY.deliveryDays)
+      .slice().sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b)),
   };
 }
 
@@ -50,6 +56,12 @@ export function loadPublicContact() {
       .catch(() => { pending = null; }); // nouvel essai au prochain affichage
   }
   return pending;
+}
+
+/** « le lundi et le jeudi », « le lundi, le mercredi et le vendredi » */
+export function deliveryDaysText(days) {
+  const parts = days.map((d) => `le ${d}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts[parts.length - 1]}` : parts[0] || "";
 }
 
 /** Coordonnées du cabinet ; la page se met à jour quand elles arrivent. */
