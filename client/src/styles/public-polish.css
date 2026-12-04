@@ -2469,3 +2469,32 @@
   margin: 0;
   color: var(--ink-2);
 }
+
+/* Accueil : les téléphones (images 341 × 706, ratio 2,07) tiennent dans leur cadre.
+   Leur largeur suit l'écran mais reste plafonnée par la hauteur du cadre (--art-h) :
+   sans ce plafond, sur un écran large, le téléphone central débordait sur la bande verte. */
+.vac-home--landing .vac-hero-art {
+  --art-h: 560px;
+  --phone-main: min(51%, calc((var(--art-h) - 56px) / 2.07));
+  --phone-side: min(41%, calc((var(--art-h) - 176px) / 2.07));
+  height: var(--art-h);
+}
+.vac-home--landing .vac-float.float1 {
+  width: var(--phone-main);
+  margin-left: calc(var(--phone-main) / -2);
+}
+.vac-home--landing .vac-float.float2,
+.vac-home--landing .vac-float.float3 {
+  width: var(--phone-side);
+}
+@media (max-width: 1100px) {
+  .vac-home--landing .vac-hero-art {
+    --art-h: 480px;
+  }
+}
+@media (max-width: 700px) {
+  .vac-home--landing .vac-hero-art {
+    --art-h: 460px;
+    --phone-main: min(62%, calc((var(--art-h) - 56px) / 2.07));
+  }
+}
