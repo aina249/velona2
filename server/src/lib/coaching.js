@@ -5,6 +5,7 @@
 // Les recommandations sont des règles simples et explicables (le client voit pourquoi).
 
 const { db, config, todayLocal, addDays, mondayOf } = require('./core');
+const { itemDate } = require('./domain');
 
 const SLOT_ORDER = ['petit-dejeuner', 'dejeuner', 'collation', 'diner'];
 const SLOT_LABEL = { 'petit-dejeuner': 'Petit-déjeuner', dejeuner: 'Déjeuner', collation: 'Collation', diner: 'Dîner' };
@@ -79,7 +80,7 @@ async function todayMeals(clientId, today = todayLocal()) {
   const day = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 = lundi
   const [plan, orders, logs] = await Promise.all([
     db.one('SELECT items FROM menu_plans WHERE client_id = $1 AND week_start = $2', [clientId, week]),
-    db.many(`SELECT items FROM meal_orders WHERE client_id = $1 AND delivery_date BETWEEN $2 AND $3 AND status NOT IN ('saute', 'incident')`, [clientId, week, addDays(week, 6)]),
+    db.many(`SELECT delivery_date, items FROM meal_orders WHERE client_id = $1 AND delivery_date BETWEEN $2 AND $3 AND status NOT IN ('saute', 'incident')`, [clientId, addDays(today, -6), today]),
     db.many('SELECT DISTINCT slot FROM meal_logs WHERE client_id = $1 AND eaten_on = $2', [clientId, today]),
   ]);
   if (!plan) return { has_menu: false, items: [], logged: logs.map((l) => l.slot) };
@@ -87,7 +88,7 @@ async function todayMeals(clientId, today = todayLocal()) {
   const ids = [...new Set(items.map((i) => i.meal_id).filter(Boolean))];
   const meals = ids.length ? await db.many('SELECT id, name, description FROM meals WHERE id = ANY($1::int[])', [ids]) : [];
   const byId = new Map(meals.map((m) => [m.id, m]));
-  const delivered = new Set(orders.flatMap((o) => o.items.filter((i) => i.day === day).map((i) => i.slot)));
+  const delivered = new Set(orders.flatMap((o) => o.items.filter((i) => itemDate(o, i) === today).map((i) => i.slot)));
   const logged = new Set(logs.map((l) => l.slot));
   return {
     has_menu: true,

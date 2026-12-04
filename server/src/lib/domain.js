@@ -59,20 +59,27 @@ const FORMULAS = {
 };
 const SLOT_LABELS = { 'petit-dejeuner': 'Petit-déjeuner', dejeuner: 'Déjeuner', diner: 'Dîner', collation: 'Collation' };
 
-// Répartit les jours de la semaine entre les jours de livraison.
+// Répartit les jours entre les jours de livraison : chaque livraison couvre les jours jusqu'à la suivante.
 // Ex. lundi + jeudi : la livraison du lundi couvre lun→mer, celle du jeudi couvre jeu→dim.
+// La dernière livraison de la semaine couvre jusqu'à la première de la semaine suivante (jours 7 et plus) :
+// avec le seul mercredi, la livraison couvre mer→mar. Un repas n'est jamais livré après le jour où il est mangé.
 function deliveryCoverage(deliveryDays) {
-  const idx = deliveryDays.map((d) => WEEKDAYS_FR.indexOf(d)).filter((i) => i >= 0).sort((a, b) => a - b);
+  const idx = [...new Set(deliveryDays.map((d) => WEEKDAYS_FR.indexOf(d)).filter((i) => i >= 0))].sort((a, b) => a - b);
   if (!idx.length) return [];
   return idx.map((start, k) => {
-    const end = k + 1 < idx.length ? idx[k + 1] - 1 : 6;
+    const end = k + 1 < idx.length ? idx[k + 1] - 1 : idx[0] + 6;
     const days = [];
     for (let d = start; d <= end; d++) days.push(d);
-    // Les jours avant la première livraison sont rattachés à la première
-    if (k === 0) for (let d = 0; d < start; d++) days.push(d);
-    return { deliveryDay: start, days: days.sort((a, b) => a - b) };
+    return { deliveryDay: start, days };
   });
 }
+
+// Date à laquelle un repas d'une commande est mangé (les anciennes commandes n'ont pas de champ date)
+const itemDate = (order, item) => item.date || addDays(mondayOf(order.delivery_date), item.day);
+
+// Quantité à acheter : on n'achète pas 0,5 citron (unités comptées arrondies au-dessus)
+const COUNTED_UNITS = ['pièce', 'pièces', 'piece', 'botte', 'bottes', 'boîte', 'boîtes', 'sachet', 'sachets', 'tranche', 'tranches', 'gousse', 'gousses'];
+const shopQty = (qty, unit) => (COUNTED_UNITS.includes(String(unit || '').trim().toLowerCase()) ? Math.ceil(Math.round(qty * 1000) / 1000) : Math.round(qty * 10) / 10);
 
 // Génère (ou met à jour) les commandes d'une semaine à partir des abonnements et des menus.
 async function generateOrders(weekStart) {
@@ -83,18 +90,23 @@ async function generateOrders(weekStart) {
   const report = { week_start: ws, created: 0, updated: 0, skipped_locked: 0, missing_menus: [] };
   for (const s of subs) {
     const f = FORMULAS[s.formula];
-    const plan = await db.one('SELECT items FROM menu_plans WHERE client_id = $1 AND week_start = $2', [s.client_id, ws]);
+    const [plan, nextPlan] = await Promise.all([
+      db.one('SELECT items FROM menu_plans WHERE client_id = $1 AND week_start = $2', [s.client_id, ws]),
+      db.one('SELECT items FROM menu_plans WHERE client_id = $1 AND week_start = $2', [s.client_id, addDays(ws, 7)]),
+    ]);
     if (!plan) report.missing_menus.push({ client_id: s.client_id, name: `${s.first_name} ${s.last_name}`.trim() });
     const items = plan ? plan.items : [];
+    const nextItems = nextPlan ? nextPlan.items : [];
     for (const cov of deliveryCoverage(s.delivery_days)) {
       const date = addDays(ws, cov.deliveryDay);
       const orderItems = [];
-      for (const day of cov.days) {
+      for (const d of cov.days) {
+        const day = d % 7; // jour de la semaine (0 = lundi) ; d >= 7 : semaine suivante
         if (!f.days.includes(day)) continue;
         for (const slot of f.slots) {
-          const it = items.find((x) => x.day === day && x.slot === slot);
+          const it = (d < 7 ? items : nextItems).find((x) => x.day === day && x.slot === slot);
           const mealId = it ? it.meal_id : null;
-          orderItems.push({ day, slot, meal_id: mealId, name: mealId ? (meals.get(mealId) || 'Repas supprimé') : 'À définir' });
+          orderItems.push({ day, slot, date: addDays(ws, d), meal_id: mealId, name: mealId ? (meals.get(mealId) || 'Repas supprimé') : 'À définir' });
         }
       }
       if (!orderItems.length) continue;
@@ -133,7 +145,7 @@ async function shoppingList(from, to) {
   }
   return {
     meals: meals.map((m) => ({ id: m.id, name: m.name, portions: counts.get(m.id) })).sort((a, b) => b.portions - a.portions),
-    ingredients: [...ing.values()].map((x) => ({ ...x, qty: Math.round(x.qty * 100) / 100 })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+    ingredients: [...ing.values()].map((x) => ({ ...x, qty: shopQty(x.qty, x.unit) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
   };
 }
 
@@ -191,12 +203,16 @@ async function computeAlerts() {
       client: `${i.first_name} ${i.last_name}`.trim(),
       title: i.status === 'declaree' ? `Paiement déclaré à confirmer (${i.number})` : `Paiement en retard (${i.number})` });
   }
-  // 4. Programmes qui se terminent dans les 7 jours (renouvellement)
+  // 4. Programmes qui se terminent dans les 7 jours (renouvellement), et programmes dont la date de fin est
+  //    passée mais qui sont toujours « en cours » : Annick les clôture ou propose la suite
   const ending = await db.many(`SELECT p.client_id, p.end_date, p.kind, u.first_name, u.last_name FROM programs p JOIN users u ON u.id = p.client_id
-     WHERE p.status = 'actif' AND p.end_date BETWEEN $1 AND $1::date + 7`, [today]);
+     WHERE p.status = 'actif' AND p.end_date <= $1::date + 7 AND u.active ORDER BY p.end_date`, [today]);
   for (const p of ending) {
-    alerts.push({ type: 'fin_programme', level: 'info', client_id: p.client_id, client: `${p.first_name} ${p.last_name}`.trim(),
-      title: `Programme ${p.kind} jours terminé le ${p.end_date.split('-').reverse().join('/')} : proposer la suite` });
+    const date = p.end_date.split('-').reverse().join('/');
+    const past = p.end_date < today;
+    alerts.push({ type: 'fin_programme', level: past ? 'warning' : 'info', client_id: p.client_id, client: `${p.first_name} ${p.last_name}`.trim(),
+      title: past ? `Programme ${p.kind} jours terminé le ${date} : le clôturer ou proposer la suite`
+        : `Programme ${p.kind} jours : ${p.end_date === today ? 'se termine aujourd’hui' : `se termine le ${date}`}, proposer la suite` });
   }
   // 5. Formules repas demandées par un client, en attente de validation
   const requests = await db.many(`SELECT s.client_id, s.formula, u.first_name, u.last_name FROM meal_subscriptions s JOIN users u ON u.id = s.client_id
@@ -226,6 +242,6 @@ function savePhoto(dataUrl) {
 }
 
 module.exports = {
-  DEFAULT_SETTINGS, getSettings, saveSettings, FORMULAS, SLOT_LABELS, deliveryCoverage, generateOrders, shoppingList,
+  DEFAULT_SETTINGS, getSettings, saveSettings, FORMULAS, SLOT_LABELS, deliveryCoverage, generateOrders, shoppingList, itemDate, shopQty,
   createInvoice, computeAlerts, savePhoto,
 };

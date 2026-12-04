@@ -76,12 +76,13 @@ function NextStep({ d }) {
 }
 
 // Synthèse du dernier bilan, rédigée par Annick dans la fiche de consultation
+const FORMULA_NAMES = ['Essentiel', 'Équilibre', 'Sérénité'];
 function Synthesis({ s }) {
   if (!s) return null;
   const parts = [
     ['heart', 'Ce qu’Annick a retenu', s.conclusion],
     ['star', 'Le programme proposé', s.program_prescribed],
-    ['menu', 'Les repas proposés', s.meals_prescribed],
+    ['menu', 'Les repas livrés proposés', FORMULA_NAMES.includes(s.meals_prescribed) ? `Formule ${s.meals_prescribed}` : s.meals_prescribed],
   ].filter(([, , text]) => text && text.trim());
   return (
     <section className="card synthesis fade-up" aria-labelledby="synthesis-title">

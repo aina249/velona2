@@ -5,7 +5,7 @@ const { db, v, config, todayLocal, mondayOf, addDays, verifyPassword } = require
 const { HttpError } = require('../lib/http');
 const { requireAuth, rateLimit } = require('../lib/auth');
 const events = require('../lib/events');
-const { getSettings, savePhoto, FORMULAS } = require('../lib/domain');
+const { getSettings, savePhoto, FORMULAS, itemDate, shopQty } = require('../lib/domain');
 const { availableSlots } = require('./public');
 const { notify } = require('../lib/mailer');
 const { pushRole, isConfigured: pushConfigured } = require('../lib/push');
@@ -127,11 +127,12 @@ function aisle(name) {
 // Repas livrés par Vélona et repas déjà notés dans le journal, pour une semaine (« jour|créneau », jour 0 = lundi)
 async function weekMarks(clientId, week) {
   const [orders, logs] = await Promise.all([
-    db.many(`SELECT items FROM meal_orders WHERE client_id = $1 AND delivery_date BETWEEN $2 AND $3 AND status NOT IN ('saute', 'incident')`, [clientId, week, addDays(week, 6)]),
+    // Une livraison peut couvrir le début de la semaine suivante : on part de la semaine précédente
+    db.many(`SELECT delivery_date, items FROM meal_orders WHERE client_id = $1 AND delivery_date BETWEEN $2 AND $3 AND status NOT IN ('saute', 'incident')`, [clientId, addDays(week, -6), addDays(week, 6)]),
     db.many(`SELECT DISTINCT eaten_on - $2::date AS day, slot FROM meal_logs WHERE client_id = $1 AND eaten_on BETWEEN $2 AND $3`, [clientId, week, addDays(week, 6)]),
   ]);
   return {
-    delivered: [...new Set(orders.flatMap((o) => o.items.map((i) => `${i.day}|${i.slot}`)))],
+    delivered: [...new Set(orders.flatMap((o) => o.items.filter((i) => mondayOf(itemDate(o, i)) === week).map((i) => `${i.day}|${i.slot}`)))],
     logged: logs.map((l) => `${l.day}|${l.slot}`),
   };
 }
@@ -157,7 +158,9 @@ module.exports = (r) => {
       db.one(`SELECT count(*)::int AS n, coalesce(sum(amount_mga), 0)::int AS total FROM invoices WHERE client_id = $1 AND status = 'en_attente'`, [id]),
       db.one('SELECT checkin_fields, conditions, birth_date, activity_level, reason, goals FROM client_profiles WHERE user_id = $1', [id]),
       // Parcours de démarrage : ce que le client a déjà fait
-      db.one(`SELECT EXISTS (SELECT 1 FROM appointments WHERE client_id = $1 AND status IN ('confirme', 'termine')) AS booked,
+      // Bilan réservé en ligne, ou déjà fait (fiche de consultation remplie par Annick, même sans rendez-vous en ligne)
+      db.one(`SELECT (EXISTS (SELECT 1 FROM appointments WHERE client_id = $1 AND status IN ('confirme', 'termine'))
+          OR EXISTS (SELECT 1 FROM consultations WHERE client_id = $1)) AS booked,
         EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = $1) AS push,
         EXISTS (SELECT 1 FROM meal_logs WHERE client_id = $1) AS journal`, [id]),
     ]);
@@ -229,8 +232,9 @@ module.exports = (r) => {
       db.many('SELECT id, created_at, weight, waist, energy, sleep, glucose FROM checkins WHERE client_id = $1 ORDER BY created_at DESC LIMIT 12', [id]),
       db.one(`SELECT id, starts_at, format, kind FROM appointments WHERE client_id = $1 AND status = 'confirme' AND starts_at > now() ORDER BY starts_at LIMIT 1`, [id]),
       achievements.evaluate(id),
-      db.one(`SELECT to_char(consulted_at, 'YYYY-MM-DD') AS consulted_at, conclusion, program_prescribed, meals_prescribed FROM consultations
-        WHERE client_id = $1 AND (coalesce(conclusion, '') <> '' OR coalesce(program_prescribed, '') <> '' OR coalesce(meals_prescribed, '') <> '')
+      // « Non » (pas de repas livrés proposés) n'est pas affiché comme un conseil
+      db.one(`SELECT to_char(consulted_at, 'YYYY-MM-DD') AS consulted_at, conclusion, program_prescribed, NULLIF(meals_prescribed, 'Non') AS meals_prescribed FROM consultations
+        WHERE client_id = $1 AND (coalesce(conclusion, '') <> '' OR coalesce(program_prescribed, '') <> '' OR coalesce(NULLIF(meals_prescribed, 'Non'), '') <> '')
         ORDER BY consulted_at DESC, id DESC LIMIT 1`, [id]),
     ]);
     const stage = ach.stages.find((s) => s.state === 'now') || null;
@@ -357,7 +361,7 @@ module.exports = (r) => {
     for (const item of [...totals.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'))) {
       const g = aisle(item.name);
       if (!groups.has(g)) groups.set(g, []);
-      groups.get(g).push({ ...item, qty: Math.round(item.qty * 10) / 10 });
+      groups.get(g).push({ ...item, qty: shopQty(item.qty, item.unit) });
     }
     const order = AISLES.map((a) => a[0]);
     return {

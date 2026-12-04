@@ -92,7 +92,7 @@ async function waitForServer(server) {
     console.log('\n— Tests de bout en bout —');
     const api = await run('test/api.test.js');
     let unit = 0;
-    for (const t of ['video', 'push', 'pdf']) {
+    for (const t of ['video', 'push', 'pdf', 'domain']) {
       console.log(`\n— Tests unitaires : ${t} —`);
       unit += await run(`test/${t}.test.js`);
     }

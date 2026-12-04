@@ -245,7 +245,7 @@ async function test(name, fn) {
     const d = await admin('GET', '/api/admin/clients/' + clientId); assert.strictEqual(d.data.profile.allergies, 'Arachides'); assert.strictEqual(d.data.tests.length, 1);
   });
   await test('Consultation (fiche praticien)', async () => {
-    const r = await admin('POST', `/api/admin/clients/${clientId}/consultations`, { weight: 73, height: 165, waist: 86, hip: 100, bp: '12/8', glucose: '1,05 g/L', conclusion: 'Programme 90 jours', peds: {} });
+    const r = await admin('POST', `/api/admin/clients/${clientId}/consultations`, { weight: 73, height: 165, waist: 86, hip: 100, bp: '12/8', glucose: '1,05 g/L', conclusion: 'Programme 90 jours', program_prescribed: 'Programme 90 jours', meals_prescribed: 'Non', peds: {} });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data));
     const u = await admin('PUT', '/api/admin/consultations/' + r.data.id, { observations: 'RAS' }); assert.strictEqual(u.data.observations, 'RAS');
   });
@@ -573,6 +573,7 @@ async function test(name, fn) {
     assert.ok(Array.isArray(d.recos) && Array.isArray(d.history) && d.stages.length === 4);
     assert.deepStrictEqual(Object.keys(d.synthesis).sort(), ['conclusion', 'consulted_at', 'meals_prescribed', 'program_prescribed'], 'synthèse : 3 champs et la date');
     assert.strictEqual(d.synthesis.conclusion, 'Programme 90 jours', 'conclusion rédigée par Annick');
+    assert.strictEqual(d.synthesis.meals_prescribed, null, '« Non » n’est pas affiché comme repas proposés');
     const text = JSON.stringify(d);
     for (const hidden of ['internal_notes', 'assessment', 'observations', 'glucose', 'cholesterol', '12/8']) assert.ok(!text.includes(hidden), `${hidden} reste privé`);
     assert.strictEqual((await anon('GET', '/api/me/program')).status, 401);

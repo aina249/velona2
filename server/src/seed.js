@@ -4,6 +4,7 @@
 //   node src/seed.js --meals   ajoute la bibliothèque de repas de départ (à valider par Annick)
 //   node src/seed.js --hours   ajoute des horaires de consultation par défaut
 //   node src/seed.js --demo    ajoute des clients FICTIFS de démonstration (ne pas utiliser en production)
+//   node src/seed.js --reset-demo  supprime puis recrée ces clients fictifs (*.demo@velona.test uniquement)
 const {
   db,
   hashPassword,
@@ -313,6 +314,18 @@ async function seedDemo(adminId) {
       drift: -0.55,
       formula: "equilibre",
       conditions: ["surpoids"],
+      phone: "+261 34 00 000 01",
+      height: 165,
+      waist: 92,
+      bp: "12/8",
+      message: "Bonjour Annick, je me sens plus en forme cette semaine, et je n'ai plus de fringale à 16 h !",
+      consult: {
+        observations: "Grignotage l'après-midi, déjeuner souvent pris sur le pouce au bureau.",
+        assessment: "Apports irréguliers, peu de légumes, collations sucrées.",
+        conclusion: "Objectif réaliste : -8 kg en 3 mois. Structurer le déjeuner et prévoir une collation rassasiante vers 16 h.",
+        program: "Programme 90 jours",
+        meals: "Équilibre",
+      },
     },
     {
       first: "Jean-Marc",
@@ -327,6 +340,18 @@ async function seedDemo(adminId) {
       formula: "serenite",
       conditions: ["diabete"],
       glucose: true,
+      phone: "+261 34 00 000 02",
+      height: 176,
+      waist: 104,
+      bp: "13/8",
+      message: "Bonjour Annick, ma glycémie à jeun est remontée cette semaine, j'ai eu deux repas de fête. On en parle au prochain rendez-vous ?",
+      consult: {
+        observations: "Diabète de type 2 suivi par son médecin. Repas tardifs, riz blanc en grande quantité.",
+        assessment: "Charge glycémique élevée le soir, peu de fibres.",
+        conclusion: "Stabiliser la glycémie en complément du suivi médical : portions de riz réduites, riz complet, légumes à chaque repas, dîner plus tôt.",
+        program: "Programme 90 jours",
+        meals: "Sérénité",
+      },
     },
     {
       first: "Lova",
@@ -340,6 +365,18 @@ async function seedDemo(adminId) {
       drift: -0.3,
       formula: "essentiel",
       conditions: [],
+      phone: "+261 34 00 000 03",
+      height: 160,
+      waist: 80,
+      bp: "11/7",
+      message: "Mon programme se termine bientôt : est-ce qu'on peut prévoir la suite ensemble ?",
+      consult: {
+        observations: "Souhaite retrouver son poids d'avant les fêtes. Saute souvent le petit-déjeuner.",
+        assessment: "Apports corrects mais mal répartis, peu d'eau.",
+        conclusion: "Petit-déjeuner systématique et 1,5 L d'eau par jour. Objectif : -3 kg en 30 jours.",
+        program: "Programme 30 jours",
+        meals: "Essentiel",
+      },
     },
     {
       first: "Claire",
@@ -352,8 +389,21 @@ async function seedDemo(adminId) {
       weeks: 4,
       drift: 0.3,
       formula: null,
-      conditions: ["grossesse"],
+      conditions: ["cholesterol"],
       silent: true,
+      phone: "+261 34 00 000 04",
+      height: 163,
+      waist: 88,
+      bp: "12/7",
+      message: "Bonjour Annick, semaine compliquée au travail, je reprends les check-ins dès que possible.",
+      messageDaysAgo: 16,
+      consult: {
+        observations: "Cholestérol LDL élevé au dernier bilan sanguin. Beaucoup de fritures, peu de poisson.",
+        assessment: "Excès de graisses saturées, fibres insuffisantes.",
+        conclusion: "Remplacer les fritures par la cuisson vapeur ou au four, poisson deux fois par semaine, légumineuses. Objectif : -5 kg en 60 jours.",
+        program: "Programme 60 jours",
+        meals: "Non",
+      },
     },
     {
       first: "Nantenaina",
@@ -367,14 +417,27 @@ async function seedDemo(adminId) {
       drift: -0.5,
       formula: "equilibre",
       conditions: ["hypertension"],
+      phone: "+261 34 00 000 05",
+      height: 172,
+      waist: 98,
+      bp: "14/9",
+      message: "Bonjour Annick, j'ai réduit le sel comme convenu, ma tension était à 13/8 chez le médecin.",
+      consult: {
+        observations: "Hypertension traitée par son médecin. Cuisine très salée, bouillons en cube.",
+        assessment: "Apport en sel élevé, peu de fruits et légumes.",
+        conclusion: "Réduire le sel (pas de bouillon en cube, herbes et gingembre à la place), plus de légumes et de fruits. Objectif : -6 kg en 60 jours.",
+        program: "Programme 60 jours",
+        meals: "Équilibre",
+      },
     },
   ];
   const pwd = hashPassword("demo-velona-2026");
+  const DEMO_PRICE = { 30: 150000, 60: 280000, 90: 390000 }; // montants fictifs de démonstration
   for (const p of people) {
     await db.tx(async (t) => {
       const u = await t.one(
-        `INSERT INTO users (role, email, phone, password_hash, first_name, last_name) VALUES ('client', $1, '+261 34 00 000 00', $2, $3, $4) RETURNING id`,
-        [p.email, pwd, p.first, p.last]
+        `INSERT INTO users (role, email, phone, password_hash, first_name, last_name) VALUES ('client', $1, $5, $2, $3, $4) RETURNING id`,
+        [p.email, pwd, p.first, p.last, p.phone]
       );
       const fields = ["weight", "waist", "energy", "sleep"].concat(
         p.glucose ? ["glucose"] : []
@@ -388,7 +451,7 @@ async function seedDemo(adminId) {
           `Lot démo, ${p.quartier}`,
           p.conditions,
           fields,
-          "Démonstration",
+          `Perdre ${p.start - p.target} kg`,
           p.first === "Jean-Marc" || p.first === "Nantenaina" ? "M" : "F",
         ]
       );
@@ -406,8 +469,10 @@ async function seedDemo(adminId) {
         ]
       );
       await t.query(
-        `INSERT INTO consultations (client_id, consulted_at, weight, height, waist, observations, conclusion, created_by) VALUES ($1, $2, $3, 165, 92, 'Données de démonstration', 'Programme ${p.kind} jours', $4)`,
-        [u.id, start, p.start, adminId]
+        `INSERT INTO consultations (client_id, consulted_at, weight, height, waist, bp, glucose, observations, assessment, conclusion, program_prescribed, meals_prescribed, internal_notes, created_by)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'Client fictif de démonstration.', $13)`,
+        [u.id, start, p.start, p.height, p.waist, p.bp, p.glucose ? "1,35 g/L" : null, p.consult.observations, p.consult.assessment,
+          p.consult.conclusion, p.consult.program, p.consult.meals, adminId]
       );
       const lastWeek = p.silent ? p.weeks - 2 : p.weeks;
       for (let w = 1; w <= lastWeek; w++) {
@@ -425,7 +490,7 @@ async function seedDemo(adminId) {
             u.id,
             addDays(start, 7 * w) + "T08:00:00+03:00",
             weight,
-            92 - w * 0.6,
+            Math.round((p.waist - w * (p.drift < 0 ? 0.6 : -0.2)) * 10) / 10,
             3 + (w % 3 === 0 ? 1 : 0),
             w % 2 ? "moyen" : "bon",
             glucose,
@@ -437,10 +502,12 @@ async function seedDemo(adminId) {
         client_id: u.id,
         label: `Programme ${p.kind} jours`,
         items: [
-          { label: `Programme ${p.kind} jours (démo)`, amount_mga: 300000 },
+          { label: `Programme ${p.kind} jours (démo)`, amount_mga: DEMO_PRICE[p.kind] },
         ],
-        amount_mga: 300000,
+        amount_mga: DEMO_PRICE[p.kind],
       });
+      await t.query(`UPDATE invoices SET issued_at = $2::timestamptz, due_date = $3 WHERE id = $1`,
+        [inv.id, start + "T09:00:00+03:00", p.first === "Lova" ? addDays(today, 7) : addDays(start, 7)]);
       if (p.first !== "Lova")
         await t.query(
           `UPDATE invoices SET status = 'payee', paid_at = $2::timestamptz, method = 'mvola' WHERE id = $1`,
@@ -477,9 +544,14 @@ async function seedDemo(adminId) {
         }
       }
       await t.query(
-        `INSERT INTO messages (client_id, sender_id, body, created_at) VALUES ($1, $1, 'Bonjour Annick, je me sens plus en forme cette semaine !', now() - interval '2 days')`,
-        [u.id]
+        `INSERT INTO messages (client_id, sender_id, body, created_at) VALUES ($1, $1, $2, now() - make_interval(days => $3))`,
+        [u.id, p.message, p.messageDaysAgo || 2]
       );
+      if (p.silent && adminId)
+        await t.query(
+          `INSERT INTO messages (client_id, sender_id, body, created_at) VALUES ($1, $2, $3, now() - interval '3 days')`,
+          [u.id, adminId, `Bonjour ${p.first}, je n'ai pas eu de nouvelles depuis quelques semaines. Tout va bien ? Un check-in de 2 minutes suffit pour reprendre.`]
+        );
     });
   }
   await generateOrders(ws);
@@ -500,6 +572,19 @@ async function main() {
     adminId = await seedAdmin();
   if (args.includes("--meals")) await seedMeals();
   if (args.includes("--hours")) await seedHours();
+  if (args.includes("--reset-demo")) {
+    // Supprime uniquement les comptes fictifs (données liées effacées en cascade, factures comprises)
+    const ids = (await db.many(`SELECT id FROM users WHERE email LIKE '%.demo@velona.test'`)).map((r) => r.id);
+    if (ids.length) {
+      await db.query(`DELETE FROM invoices WHERE client_id = ANY($1::int[])`, [ids]);
+      await db.query(`DELETE FROM meal_orders WHERE client_id = ANY($1::int[])`, [ids]);
+      await db.query(`DELETE FROM users WHERE id = ANY($1::int[])`, [ids]);
+    }
+    console.log(`${ids.length} clients de démonstration supprimés.`);
+    const admin = await db.one(`SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1`);
+    adminId = adminId || (admin && admin.id);
+    await seedDemo(adminId);
+  }
   if (args.includes("--demo")) await seedDemo(adminId);
   if (args.includes("--kitchen")) {
     const e = process.env.KITCHEN_EMAIL;

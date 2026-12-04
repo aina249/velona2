@@ -186,7 +186,7 @@ function Labels({ date }) {
             <div className="no-print row-actions"><Button icon="print" onClick={() => window.print()}>Imprimer les {labels.length} étiquettes</Button></div>
             <div className="labels print-area">
               {labels.map(({ o, i }, k) => {
-                const eatDate = addDays(mondayOf(o.delivery_date), i.day);
+                const eatDate = i.date || addDays(mondayOf(o.delivery_date), i.day); // i.date : la livraison peut couvrir la semaine suivante
                 return (
                   <div key={k} className="label-card">
                     <div className="label-top"><img src="/symbol.png" alt="" width="22" height="22" /><strong>{o.first_name} {o.last_name}</strong></div>

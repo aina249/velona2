@@ -11,11 +11,13 @@
     "seed:admin": "node src/seed.js --admin --meals --hours",
     "seed:kitchen": "node src/seed.js --kitchen",
     "seed:demo": "node src/seed.js --admin --demo --kitchen",
+    "seed:reset-demo": "node src/seed.js --reset-demo",
     "test": "node test/run-local.js",
     "test:api": "node test/api.test.js",
     "test:video": "node test/video.test.js",
     "test:push": "node test/push.test.js",
     "test:pdf": "node test/pdf.test.js",
+    "test:domain": "node test/domain.test.js",
     "push:keys": "node src/lib/push.js --keys"
   },
   "optionalDependencies": {

@@ -271,6 +271,7 @@ Copiez aussi ces sauvegardes hors du serveur (autre machine ou stockage chiffré
 
 ```bash
 npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à ne PAS lancer en production
+npm run seed:reset-demo  # supprime puis recrée ces 5 clients fictifs (après une mise à jour des données de démo)
 ```
 
 ## 6. Tests
@@ -292,11 +293,12 @@ Puis :
 cd server
 npm test        # prépare la base de test (migrations + démo), lance un serveur de test sur le port 3101
                 # (sans e-mail réel ni visio Daily), puis exécute toutes les suites :
-                #  - 58 tests de bout en bout : sécurité, mots de passe, chevauchements de rendez-vous, paramètres, inscription, export et suppression du compte, journal des repas, livraison sautée,
+                #  - 65 tests de bout en bout : sécurité, mots de passe, chevauchements de rendez-vous, paramètres, inscription, export et suppression du compte, journal des repas, livraison sautée,
                 #    fiches conseils, liste d'attente, notes des plats, mot de passe oublié, push, messagerie temps réel,
                 #    check-in, rendez-vous (report, limite de réservations, fichier agenda), formule repas validée
                 #    par Annick, notifications au client, PDF, visio, factures, menus, cuisine
-                #  - 11 tests de la visio Daily, 5 du push (vecteur officiel RFC 8291), 7 des PDF
+                #  - 11 tests de la visio Daily, 5 du push (vecteur officiel RFC 8291), 7 des PDF,
+                #    5 des règles métier (jours de livraison, quantités de la liste de courses)
 ```
 
 `npm test` refuse de démarrer si `TEST_DATABASE_URL` est absent ou désigne la même base que
