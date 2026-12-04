@@ -179,10 +179,15 @@ module.exports = (r) => {
   });
 
   // ---------- Check-ins ----------
-  r.get('/api/me/checkins', client, async (req) => ({
-    checkins: await db.many('SELECT * FROM checkins WHERE client_id = $1 ORDER BY created_at DESC LIMIT 100', [req.user.id]),
-    program: await activeProgram(req.user.id),
-  }));
+  r.get('/api/me/checkins', client, async (req) => {
+    const [checkins, program] = await Promise.all([
+      db.many('SELECT * FROM checkins WHERE client_id = $1 ORDER BY created_at DESC LIMIT 200', [req.user.id]),
+      activeProgram(req.user.id),
+    ]);
+    // Dates locales (fuseau de Madagascar) : la frise de régularité compte les semaines du lundi au dimanche
+    const dates = checkins.map((c) => coaching.localDate(c.created_at));
+    return { checkins: checkins.map((c, i) => ({ ...c, local_date: dates[i] })), program, streak: coaching.weekStreak(dates), today: todayLocal() };
+  });
 
   r.post('/api/me/checkins', client, async (req) => {
     const b = req.body;
@@ -465,7 +470,7 @@ module.exports = (r) => {
   // Droit d'accès : toutes les données du compte dans un fichier JSON lisible et réutilisable.
   r.get('/api/me/export', client, async (req, res) => {
     const id = req.user.id;
-    const [user, profile, consultations, programs, checkins, appts, menus, subscription, orders, msgs, invoices, tests, journal, ratings, waiting] = await Promise.all([
+    const [user, profile, consultations, programs, checkins, appts, menus, subscription, orders, msgs, invoices, tests, journal, ratings, waiting, habits] = await Promise.all([
       db.one('SELECT id, email, phone, first_name, last_name, created_at, last_login_at FROM users WHERE id = $1', [id]),
       db.one('SELECT * FROM client_profiles WHERE user_id = $1', [id]),
       // Les notes internes d'Annick (aide-mémoire de travail) ne font pas partie du dossier transmis
@@ -484,12 +489,14 @@ module.exports = (r) => {
       db.many('SELECT eaten_on, slot, note, photo, created_at, comment, commented_at FROM meal_logs WHERE client_id = $1 ORDER BY eaten_on, created_at', [id]),
       db.many('SELECT r.rating, r.comment, r.created_at, m.name AS plat FROM meal_ratings r JOIN meals m ON m.id = r.meal_id WHERE r.client_id = $1 ORDER BY r.created_at', [id]),
       db.one('SELECT kind, format, note, created_at FROM waitlist WHERE client_id = $1', [id]),
+      db.many(`SELECT h.code, h.active, to_char(l.day, 'YYYY-MM-DD') AS jour FROM client_habits h LEFT JOIN habit_logs l ON l.habit_id = h.id
+        WHERE h.client_id = $1 ORDER BY h.code, l.day`, [id]),
     ]);
     const data = {
       exported_at: new Date().toISOString(),
       note: 'Données de votre compte Vélona. Les photos sont désignées par leur nom de fichier ; elles restent visibles dans votre espace.',
       compte: user, fiche_de_renseignements: profile, consultations, programmes: programs, check_ins: checkins, rendez_vous: appts,
-      menus, formule_repas: subscription, livraisons: orders, messages: msgs, factures: invoices, tests_de_vitalite: tests, journal_des_repas: journal, notes_des_plats: ratings, liste_d_attente: waiting,
+      menus, formule_repas: subscription, livraisons: orders, messages: msgs, factures: invoices, tests_de_vitalite: tests, journal_des_repas: journal, notes_des_plats: ratings, liste_d_attente: waiting, habitudes: habits,
     };
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -516,7 +523,7 @@ module.exports = (r) => {
         UNION SELECT photo FROM messages WHERE client_id = $1 AND photo IS NOT NULL
         UNION SELECT photo FROM meal_logs WHERE client_id = $1 AND photo IS NOT NULL`, [id]);
       const videoRooms = await t.many(`SELECT video_room FROM appointments WHERE client_id = $1 AND video_room IS NOT NULL`, [id]);
-      for (const table of ['checkins', 'meal_logs', 'meal_ratings', 'waitlist', 'consultations', 'programs', 'menu_plans', 'meal_subscriptions', 'meal_orders', 'messages', 'appointments']) {
+      for (const table of ['checkins', 'meal_logs', 'meal_ratings', 'waitlist', 'client_habits', 'consultations', 'programs', 'menu_plans', 'meal_subscriptions', 'meal_orders', 'messages', 'appointments']) {
         await t.query(`DELETE FROM ${table} WHERE client_id = $1`, [id]);
       }
       for (const table of ['vitality_tests', 'push_subscriptions', 'oauth_identities', 'password_resets', 'sessions', 'client_profiles']) {

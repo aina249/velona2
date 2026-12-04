@@ -110,7 +110,7 @@ const NAV = [
   ["/app/factures", "invoice", "Factures", null, []],
 ];
 // Pages qui profitent de toute la largeur (les autres restent dans une colonne confortable à lire)
-const WIDE_PAGES = ["/app"];
+const WIDE_PAGES = ["/app", "/app/suivi"];
 
 const initials = (u) => `${(u.first_name || "")[0] || ""}${(u.last_name || "")[0] || ""}`.toUpperCase();
 

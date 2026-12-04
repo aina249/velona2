@@ -5917,3 +5917,302 @@ textarea.input {
     transform: none;
   }
 }
+
+/* ======================================================================
+   Refonte de l'espace client — progression et habitudes
+   ====================================================================== */
+.progress-page h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.progress-page .eyebrow {
+  margin: 0 0 4px;
+}
+.progress-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart-legend i {
+  display: inline-block;
+}
+.lg-trend {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--green-text);
+}
+.lg-raw {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  border: 2px solid var(--green-text);
+  box-sizing: border-box;
+  opacity: 0.55;
+}
+.lg-target {
+  width: 18px;
+  border-top: 2px dashed var(--terra);
+}
+.chart .raw-point {
+  fill: var(--green-soft);
+  stroke: var(--green-text);
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+.chart .raw-point.is-last {
+  fill: var(--green-text);
+  opacity: 1;
+}
+.chart .milestone {
+  stroke: var(--green-soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+}
+.chart .milestone-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--green-text);
+}
+
+/* Départ et aujourd'hui */
+.compare-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.compare-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.compare-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.compare-list .grow {
+  display: grid;
+  gap: 2px;
+}
+.compare-delta {
+  background: var(--green-soft);
+  color: var(--green-text);
+  align-self: center;
+}
+.compare-note {
+  margin: 4px 0 0;
+}
+
+/* Régularité */
+.week-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.week-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.week-legend .wk {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.week-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  overflow-x: auto;
+}
+.week-grid li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 26px;
+}
+.wk {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  box-sizing: border-box;
+  color: #fff;
+}
+.wk-done {
+  background: var(--green);
+}
+.wk-now {
+  border: 2px solid var(--green);
+  background: var(--surface);
+}
+.wk-missed {
+  background: var(--terra-soft);
+  border: 1px dashed var(--terra);
+}
+.wk-future {
+  background: var(--green-pale);
+}
+.regul-note {
+  margin: 14px 0 0;
+  color: var(--ink-2);
+}
+
+/* Habitudes */
+.habits-card h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.habits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.habits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.habits li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.habit-name {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 180px;
+}
+.habit-days {
+  display: flex;
+  gap: 6px;
+}
+.habit-day {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--muted);
+  font: 700 12px var(--font-body, inherit);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.habit-day:not(:disabled):hover {
+  border-color: var(--green);
+}
+.habit-day:not(:disabled):active {
+  transform: scale(0.92);
+}
+.habit-day.is-done {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.habit-day.is-today {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--terra);
+}
+.habit-day:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.habit-day.is-done:disabled {
+  opacity: 0.8;
+}
+.habit-day:focus-visible {
+  outline: 3px solid var(--green-soft);
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  .habit-day {
+    width: 32px;
+    height: 32px;
+  }
+  .habit-days {
+    gap: 4px;
+  }
+}
+.habits-empty .grow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.habit-choices {
+  display: grid;
+  gap: 8px;
+}
+.habit-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.habit-choice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+  margin: 0;
+}
+.habit-choice .grow {
+  display: grid;
+  gap: 2px;
+}
+.habit-choice.on {
+  border-color: var(--green);
+  background: var(--green-pale);
+}
+.habit-choice.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.habit-why {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--terra-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .habit-day {
+    transition: none;
+  }
+}

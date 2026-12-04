@@ -17,14 +17,16 @@ function useWidth(initial) {
   return [ref, w];
 }
 
-// Courbe d'évolution : points [{ x: date, y: valeur }], ligne d'objectif facultative
-export function LineChart({ points, target, unit = '', height = 220, color = 'var(--green-text)', label = 'Évolution' }) {
+// Courbe d'évolution : points [{ x: date, y: valeur }], ligne d'objectif facultative.
+// trend : tendance lissée (moyenne des 3 derniers relevés) en trait plein, mesures brutes en points pâles.
+// milestones : paliers [{ value, label }] en pointillés discrets.
+export function LineChart({ points, target, unit = '', height = 220, color = 'var(--green-text)', label = 'Évolution', trend = false, milestones = [] }) {
   const [hover, setHover] = useState(null);
   const [box, width] = useWidth(640);
   const data = points.filter((p) => p.y !== null && p.y !== undefined && !Number.isNaN(p.y));
   if (data.length === 0) return <p className="muted chart-empty" ref={box}>Pas encore de relevé.</p>;
   const W = Math.max(280, width); const H = height; const L = 44; const R = 16; const T = 16; const B = 30;
-  const ys = data.map((p) => p.y).concat(target !== null && target !== undefined ? [target] : []);
+  const ys = data.map((p) => p.y).concat(target !== null && target !== undefined ? [target] : []).concat(milestones.map((m) => m.value));
   let min = Math.min(...ys); let max = Math.max(...ys);
   const pad = Math.max((max - min) * 0.15, 0.5);
   min -= pad; max += pad;
@@ -33,7 +35,9 @@ export function LineChart({ points, target, unit = '', height = 220, color = 'va
   const sx = (t) => (x1 === x0 ? (L + W - R) / 2 : L + ((t - x0) / (x1 - x0)) * (W - L - R));
   const sy = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const ticks = 4;
-  const path = data.map((p, i) => `${i ? 'L' : 'M'}${sx(xs[i]).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+  // Moyenne glissante sur 3 relevés : la tendance compte plus que les variations d'une semaine (eau, sel)
+  const smooth = trend ? data.map((p, i) => { const w = data.slice(Math.max(0, i - 2), i + 1); return w.reduce((s, q) => s + q.y, 0) / w.length; }) : data.map((p) => p.y);
+  const path = smooth.map((y, i) => `${i ? 'L' : 'M'}${sx(xs[i]).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
   const area = `${path} L${sx(xs[xs.length - 1]).toFixed(1)},${H - B} L${sx(xs[0]).toFixed(1)},${H - B} Z`;
   const step = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(W / 110))));
   const first = data[0].y; const last = data[data.length - 1].y;
@@ -44,6 +48,9 @@ export function LineChart({ points, target, unit = '', height = 220, color = 'va
           const v = min + ((max - min) * i) / ticks;
           return <g key={i}><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} className="grid" /><text x={L - 8} y={sy(v) + 4} textAnchor="end" className="axis">{num(v, 1)}</text></g>;
         })}
+        {milestones.map((m) => (
+          <g key={m.label}><line x1={L} x2={W - R} y1={sy(m.value)} y2={sy(m.value)} className="milestone" /><text x={W - R} y={sy(m.value) - 5} textAnchor="end" className="milestone-label">{m.label}</text></g>
+        ))}
         {target !== null && target !== undefined ? (
           <g><line x1={L} x2={W - R} y1={sy(target)} y2={sy(target)} className="target" /><text x={W - R} y={sy(target) - 6} textAnchor="end" className="target-label">Objectif {num(target)} {unit}</text></g>
         ) : null}
@@ -51,7 +58,9 @@ export function LineChart({ points, target, unit = '', height = 220, color = 'va
         <path d={path} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {data.map((p, i) => (
           <g key={i}>
-            <circle cx={sx(xs[i])} cy={sy(p.y)} r={hover === i ? 6 : 4} fill="var(--surface)" stroke={color} strokeWidth="2.5" />
+            {trend
+              ? <circle cx={sx(xs[i])} cy={sy(p.y)} r={hover === i ? 7 : 5} className={i === data.length - 1 ? 'raw-point is-last' : 'raw-point'} />
+              : <circle cx={sx(xs[i])} cy={sy(p.y)} r={hover === i ? 6 : 4} fill="var(--surface)" stroke={color} strokeWidth="2.5" />}
             <rect x={sx(xs[i]) - 14} y={T} width="28" height={H - T - B} fill="transparent" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onTouchStart={() => setHover(i)} />
             {i % step === 0 || i === data.length - 1 ? <text x={sx(xs[i])} y={H - 8} textAnchor="middle" className="axis">{fmtShort(p.x)}</text> : null}
           </g>

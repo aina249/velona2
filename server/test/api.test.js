@@ -368,6 +368,38 @@ async function test(name, fn) {
     assert.ok(e.todo.some((t) => t.kind === 'checkin'), 'nouveau client : check-in à faire');
     assert.ok(e.recos.some((r) => r.to === '/app/journal'), 'nouveau client : journal suggéré');
   });
+  await test('Habitudes : suggérées par le test, 3 au plus, cochées sur les 7 derniers jours', async () => {
+    let h = (await client('GET', '/api/me/habits')).data;
+    assert.strictEqual(h.max, 3);
+    const sugg = h.catalogue.filter((x) => x.why);
+    assert.ok(sugg.length >= 1 && sugg.length <= 3, 'suggestions issues du test de vitalité');
+    assert.ok(sugg.some((x) => x.code === 'sucre'), 'axe le plus faible du test (boissons sucrées)');
+    assert.strictEqual((await client('PUT', '/api/me/habits', { codes: ['eau', 'legumes', 'marche', 'sucre'] })).status, 400, '4 habitudes refusées');
+    assert.strictEqual((await client('PUT', '/api/me/habits', { codes: ['inconnue'] })).status, 400);
+    assert.strictEqual((await client('PUT', '/api/me/habits', { codes: ['eau', 'legumes'] })).status, 200);
+    h = (await client('GET', '/api/me/habits')).data;
+    assert.deepStrictEqual(h.habits.map((x) => x.code), ['eau', 'legumes']);
+    const eau = h.habits[0];
+    const plus = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    assert.strictEqual((await client('POST', `/api/me/habits/${eau.id}/log`, { day: h.today })).status, 200);
+    assert.strictEqual((await client('POST', `/api/me/habits/${eau.id}/log`, { day: h.today })).status, 200, 'cocher deux fois : sans doublon');
+    assert.strictEqual((await client('POST', `/api/me/habits/${eau.id}/log`, { day: plus(h.today, 1) })).status, 400, 'jour futur');
+    assert.strictEqual((await client('POST', `/api/me/habits/${eau.id}/log`, { day: plus(h.today, -10) })).status, 400, 'trop ancien');
+    assert.strictEqual((await anon('POST', `/api/me/habits/${eau.id}/log`, { day: h.today })).status, 401);
+    assert.strictEqual((await admin('POST', `/api/me/habits/${eau.id}/log`, { day: h.today })).status, 403, 'réservé au client');
+    h = (await client('GET', '/api/me/habits')).data;
+    assert.strictEqual(h.habits[0].count, 1); assert.ok(h.habits[0].days.find((d) => d.day === h.today).done);
+    await client('POST', `/api/me/habits/${eau.id}/log`, { day: h.today, done: false });
+    assert.strictEqual((await client('GET', '/api/me/habits')).data.habits[0].count, 0, 'décochée');
+    await client('POST', `/api/me/habits/${eau.id}/log`, { day: h.today });
+    // Changer de sélection garde l'historique : l'habitude revient avec ses jours cochés
+    await client('PUT', '/api/me/habits', { codes: ['legumes'] });
+    await client('PUT', '/api/me/habits', { codes: ['legumes', 'eau'] });
+    const back = (await client('GET', '/api/me/habits')).data.habits.find((x) => x.code === 'eau');
+    assert.strictEqual(back.count, 1, 'historique conservé');
+    const ck = (await client('GET', '/api/me/checkins')).data;
+    assert.ok(ck.streak && typeof ck.streak.weeks === 'number' && ck.checkins.every((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.local_date)), 'série et dates locales pour la progression');
+  });
   await test('Fiches conseils : brouillons invisibles, publication, lecture par le client', async () => {
     const all = (await admin('GET', '/api/admin/tips')).data.tips;
     assert.ok(all.length >= 3, 'fiches de départ présentes');
@@ -544,6 +576,7 @@ async function test(name, fn) {
     assert.strictEqual(data.compte.id, clientId); assert.ok(data.check_ins.length >= 1); assert.ok(data.consultations.length >= 1);
     assert.ok(data.messages.length >= 1); assert.ok(data.factures.length >= 1); assert.strictEqual(data.fiche_de_renseignements.allergies, 'Arachides');
     assert.ok(data.journal_des_repas.some((l) => l.comment === 'Parfait, ajoutez un fruit.'), 'journal des repas inclus');
+    assert.ok(data.habitudes.some((h) => h.code === 'eau' && h.jour), 'habitudes incluses');
     assert.ok(!text.includes('Note privée de travail') && !text.includes('password'), 'ni notes internes ni mot de passe');
   });
   await test('Notifications push : configuration publique, abonnement réservé aux comptes', async () => {
