@@ -2406,3 +2406,66 @@
     --public-width: 1440px;
   }
 }
+
+/* Prix des formules repas (Paramètres → Tarifs), affichés seulement s'ils sont renseignés */
+.meal-formula-price {
+  margin: 14px 0 10px;
+}
+
+.meal-formula-price small {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.meal-formula--featured .meal-formula-price,
+.meal-formula--featured .meal-formula-price small {
+  color: var(--white);
+}
+
+/* Page 404 du site public */
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Page Contact : réservation en ligne proposée en premier */
+.contact-online {
+  padding: 0 0 clamp(28px, 4vw, 48px);
+}
+
+.contact-online .vac-container {
+  max-width: 1120px;
+}
+
+.contact-online-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 32px;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid color-mix(in srgb, var(--green) 22%, transparent);
+  border-radius: 24px;
+  background: var(--white);
+}
+
+.contact-online-card > div {
+  flex: 1 1 420px;
+}
+
+.contact-online-card h2 {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-family: var(--font-head);
+  font-size: var(--fs-h3);
+}
+
+.contact-online-card p:last-child {
+  margin: 0;
+  color: var(--ink-2);
+}

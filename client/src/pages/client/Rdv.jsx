@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { post } from '../../lib/api';
+import { api, post } from '../../lib/api';
 import { useRoute } from '../../lib/router';
 import { useLoad, fmtDateTime, fmtDate, APPT_STATUS } from '../../lib/util';
 import { Async, Button, ButtonLink, Card, Empty, Field, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice } from '../../ui/kit';
@@ -125,7 +125,11 @@ export default function Rdv() {
                 </Card>
               ) : null}
 
-              <Card title="Réserver un créneau">
+              {rules.max_upcoming && upcoming.length >= rules.max_upcoming ? (
+                <Card title="Réserver un créneau">
+                  <Notice icon="calendar">Vous avez déjà {upcoming.length} rendez-vous à venir. Vous pouvez en déplacer un ci-dessus, ou <ButtonLink to="/app/messages" variant="ghost" size="sm" icon="message">écrire à Annick</ButtonLink> pour en ajouter un autre.</Notice>
+                </Card>
+              ) : <Card title="Réserver un créneau">
                 <div className="stack">
                   <div className="field"><span className="label">Type de rendez-vous</span>
                     <Pills label="Type" options={[['bilan', 'Bilan (60 min)'], ['suivi', 'Suivi']]} value={f.kind} onChange={(v) => setF({ ...f, kind: v || 'bilan' })} /></div>
@@ -139,7 +143,9 @@ export default function Rdv() {
                     </>
                   ) : <Empty icon="calendar" title="Aucun créneau disponible pour le moment">Écrivez à Annick dans Messages pour trouver un horaire.</Empty>}
                 </div>
-              </Card>
+              </Card>}
+
+              <WaitlistCard noSlots={!slots.length} />
 
               {past.length ? (
                 <Card title="Historique" pad={false}>
@@ -159,5 +165,50 @@ export default function Rdv() {
         }}
       </Async>
     </div>
+  );
+}
+
+// Liste d'attente : le client est prévenu (notification + e-mail) dès qu'un créneau se libère
+function WaitlistCard({ noSlots }) {
+  const state = useLoad('/me/waitlist');
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ kind: 'suivi', format: '', note: '' });
+  const join = useSubmit(async () => {
+    const out = await post('/me/waitlist', { ...f, format: f.format || null });
+    state.setData(out); setOpen(false);
+  }, { success: "Vous serez prévenu(e) dès qu'un créneau se libère" });
+  const leave = useSubmit(async () => { state.setData(await api('DELETE', '/me/waitlist')); }, { success: "Vous avez quitté la liste d'attente" });
+  if (!state.data) return null;
+  const entry = state.data.entry;
+  if (entry) {
+    return (
+      <Notice icon="bell" title="Vous êtes sur la liste d'attente">
+        <p>Dès qu'un créneau se libère, vous recevez une notification et un e-mail : réservez-le vite, premier arrivé, premier servi.{entry.note ? ` Vos disponibilités : « ${entry.note} ».` : ''}</p>
+        <Button variant="ghost" size="sm" loading={leave.busy} onClick={() => leave.run()}>Quitter la liste d'attente</Button>
+      </Notice>
+    );
+  }
+  if (!open) {
+    return (
+      <p className={noSlots ? '' : 'muted small center'}>
+        {noSlots ? 'Aucun créneau disponible ? ' : 'Aucun horaire ne vous convient ? '}
+        <button type="button" className="link" onClick={() => setOpen(true)}>Être prévenu(e) quand un créneau se libère</button>
+      </p>
+    );
+  }
+  return (
+    <Card title="Liste d'attente">
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); join.run(); }}>
+        <div className="field"><span className="label">Type de rendez-vous</span>
+          <Pills label="Type" options={[['bilan', 'Bilan'], ['suivi', 'Suivi']]} value={f.kind} onChange={(v) => setF({ ...f, kind: v || 'suivi' })} /></div>
+        <div className="field"><span className="label">Format</span>
+          <Pills label="Format" options={[['', 'Peu importe'], ...FORMATS]} value={f.format} onChange={(v) => setF({ ...f, format: v || '' })} /></div>
+        <Field label="Vos disponibilités (facultatif)"><Textarea placeholder="Ex. plutôt le matin, ou le samedi" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+        <div className="row-actions">
+          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+          <Button type="submit" icon="bell" loading={join.busy}>M'inscrire sur la liste</Button>
+        </div>
+      </form>
+    </Card>
   );
 }

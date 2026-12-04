@@ -79,7 +79,11 @@ class Router {
       pathMatched = true;
       if (r.method !== method) continue;
       const params = {};
-      r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+      try {
+        r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+      } catch (_) {
+        return null; // paramètre mal encodé (%E0%A4…) : route introuvable plutôt qu'erreur serveur
+      }
       return { route: r, params };
     }
     return pathMatched ? { methodNotAllowed: true } : null;
@@ -107,7 +111,8 @@ function send(res, status, data) {
 }
 
 function serveStatic(req, res, root, pathname) {
-  let rel = decodeURIComponent(pathname);
+  let rel;
+  try { rel = decodeURIComponent(pathname); } catch (_) { return false; } // URL mal encodée : 404
   if (rel.includes('\0')) return false;
   let file = path.normalize(path.join(root, rel));
   if (!file.startsWith(root)) return false;

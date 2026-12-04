@@ -6,10 +6,15 @@ import { Async, ButtonLink, Card, Progress, Badge, Notice } from '../../ui/kit';
 import { LineChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
 import { PushPrompt } from '../shared/PushSettings';
+import { TipList } from './Conseils';
+import Onboarding, { useOnboarding } from './Onboarding';
 
 export default function Home() {
   const { user } = useAuth();
   const state = useLoad('/me/dashboard');
+  const tips = useLoad('/me/tips'); // fiches conseils publiées par Annick
+  // Parcours de démarrage (hook appelé ici, hors du rendu conditionnel d'Async)
+  const onboarding = useOnboarding(state.data ? state.data.onboarding : null, user.id);
   return (
     <div className="page client-home">
       <div className="hello">
@@ -26,7 +31,9 @@ export default function Home() {
           const points = d.checkins.map((c) => ({ x: c.created_at, y: c[p ? p.metric : 'weight'] }));
           return (
             <div className="stack">
-              {d.checkin_due ? (
+              <Onboarding status={d.onboarding} onboarding={onboarding} />
+
+              {d.checkin_due && !(onboarding.visible && !d.onboarding.checkin) ? (
                 <Link to="/app/checkin" className="cta-card fade-up">
                   <span className="cta-icon"><Icon name="check" /></span>
                   <div><strong>Votre check-in de la semaine</strong><p>{d.days_since_checkin === null ? '2 minutes pour noter vos premières mesures' : `Dernier relevé ${d.days_since_checkin === 0 ? "aujourd'hui" : `il y a ${d.days_since_checkin} jours`}`}</p></div>
@@ -34,7 +41,7 @@ export default function Home() {
                 </Link>
               ) : null}
 
-              <PushPrompt />
+              {!onboarding.visible ? <PushPrompt /> : null}
 
               {p ? (
                 <Card className="fade-up">
@@ -52,7 +59,7 @@ export default function Home() {
                     </div>
                   </div>
                 </Card>
-              ) : (
+              ) : onboarding.visible ? null : (
                 <Card className="fade-up welcome-card">
                   <h2>Bienvenue chez Vélona</h2>
                   <p className="muted">Première étape : votre bilan personnalisé avec Annick, au cabinet ou en visio. Elle fixera avec vous votre objectif et votre programme.</p>
@@ -67,6 +74,11 @@ export default function Home() {
               ) : null}
 
               <div className="tiles">
+                <Link to="/app/journal" className="tile tile-wide">
+                  <Icon name="camera" />
+                  <strong>Journal des repas</strong>
+                  <span className="muted small">Photographiez vos assiettes : Annick vous conseille</span>
+                </Link>
                 <Link to="/app/rdv" className="tile">
                   <Icon name="calendar" />
                   <strong>Rendez-vous</strong>
@@ -75,7 +87,7 @@ export default function Home() {
                 <Link to="/app/repas" className="tile">
                   <Icon name="bike" />
                   <strong>Repas livrés</strong>
-                  <span className="muted small">{d.next_delivery ? `${d.next_delivery.count} repas · ${fmtDay(d.next_delivery.delivery_date)}` : d.subscription && d.subscription.status === 'actif' ? FORMULA_LABELS[d.subscription.formula] : 'Découvrir'}</span>
+                  <span className="muted small">{d.next_delivery ? `${d.next_delivery.count} repas · ${fmtDay(d.next_delivery.delivery_date)}` : d.subscription && d.subscription.status === 'actif' ? FORMULA_LABELS[d.subscription.formula] : d.subscription && d.subscription.status === 'demande' ? 'Demande en cours de validation' : 'Découvrir'}</span>
                 </Link>
                 <Link to="/app/factures" className="tile">
                   <Icon name="invoice" />
@@ -88,6 +100,12 @@ export default function Home() {
                   <span className="muted small">{d.unread_messages ? <Badge tone="info">{d.unread_messages} nouveau{d.unread_messages > 1 ? 'x' : ''}</Badge> : 'Écrire à Annick'}</span>
                 </Link>
               </div>
+
+              {tips.data && tips.data.tips.length ? (
+                <Card title="Conseils d'Annick" action={<Link to="/app/conseils" className="link">Tout voir</Link>} pad={false}>
+                  <TipList tips={tips.data.tips.slice(0, 2)} />
+                </Card>
+              ) : null}
 
               <Notice icon="leaf">Une question ? Écrivez à Annick dans <Link to="/app/messages" className="link">Messages</Link>, réponse sous 24 h. En cas de symptôme inquiétant, consultez un médecin.</Notice>
             </div>

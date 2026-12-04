@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { post, put } from '../../lib/api';
+import { api, post, put } from '../../lib/api';
 import { navigate } from '../../lib/router';
 import { useLoad, todayStr, addDays, fmtDay, fmtTime, APPT_STATUS, TZ } from '../../lib/util';
 import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Select, StatusBadge, Tabs, useSubmit } from '../../ui/kit';
@@ -17,7 +17,7 @@ export default function Agenda() {
   return (
     <div className="page">
       <PageHeader title="Agenda" actions={<Button icon="plus" onClick={() => setCreating(true)}>Ajouter un rendez-vous</Button>} />
-      <Tabs tabs={[['rdv', 'Rendez-vous'], ['horaires', 'Mes horaires']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['rdv', 'Rendez-vous'], ['horaires', 'Mes horaires'], ['attente', 'Liste d’attente']]} value={tab} onChange={setTab} />
       {tab === 'rdv' ? (
         <>
           <div className="week-nav">
@@ -60,7 +60,7 @@ export default function Agenda() {
             }}
           </Async>
         </>
-      ) : <Availability />}
+      ) : tab === 'attente' ? <WaitlistTab /> : <Availability />}
       {moving ? <MoveAppointment appt={moving} onClose={() => setMoving(null)} onDone={() => { setMoving(null); state.reload(); }} /> : null}
       {creating ? <NewAppointment onClose={() => setCreating(false)} onDone={() => { setCreating(false); state.reload(); }} /> : null}
     </div>
@@ -144,5 +144,41 @@ function Availability() {
         })}
       </div>
     </Card>
+  );
+}
+
+// Liste d'attente : clients prévenus automatiquement quand un créneau se libère
+function WaitlistTab() {
+  const state = useLoad('/admin/waitlist');
+  const notify = useSubmit(async () => {
+    const out = await post('/admin/waitlist/notify');
+    return out;
+  }, { success: 'Liste d’attente prévenue des créneaux libres' });
+  const remove = useSubmit(async (id) => { await api('DELETE', `/admin/waitlist/${id}`); state.reload(); }, { success: 'Retiré de la liste d’attente' });
+  return (
+    <Async state={state}>
+      {({ waitlist }) => (
+        <div className="stack">
+          <p className="muted small">Ces clients sont prévenus (notification et e-mail) dès qu’un rendez-vous est annulé ou déplacé, ou que vous ajoutez des horaires. Ils quittent la liste en réservant.</p>
+          {waitlist.length ? (
+            <Card title={`${waitlist.length} client${waitlist.length > 1 ? 's' : ''} en attente`} action={<Button size="sm" variant="secondary" icon="bell" loading={notify.busy} onClick={() => notify.run()}>Prévenir maintenant</Button>} pad={false}>
+              <ul className="list">
+                {waitlist.map((w) => (
+                  <li key={w.client_id} className="list-row">
+                    <div className="grow">
+                      <a href={`/cockpit/clients/${w.client_id}`} onClick={(e) => { e.preventDefault(); navigate(`/cockpit/clients/${w.client_id}`); }}><strong>{w.first_name} {w.last_name}</strong></a>
+                      <p className="muted small">{w.kind === 'bilan' ? 'Bilan' : 'Suivi'} · {w.format ? w.format : 'cabinet ou visio'} · inscrit le {fmtDay(w.created_at)} · {w.phone || w.email}</p>
+                      {w.note ? <p className="small">« {w.note} »</p> : null}
+                      {w.notified_at ? <p className="muted small">Dernière alerte : {fmtDay(w.notified_at)} à {fmtTime(w.notified_at)}</p> : null}
+                    </div>
+                    <Button size="sm" variant="ghost" loading={remove.busy} onClick={() => remove.run(w.client_id)}>Retirer</Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : <Empty icon="calendar" title="Personne en attente">Quand aucun créneau ne convient, vos clients peuvent s’inscrire ici depuis leur page Rendez-vous.</Empty>}
+        </div>
+      )}
+    </Async>
   );
 }

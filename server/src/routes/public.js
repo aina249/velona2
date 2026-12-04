@@ -18,12 +18,27 @@ function localToUtc(dateStr, timeStr, tz) {
   return new Date(naive.getTime() - tzOffsetMin(tz, naive) * 60000);
 }
 
+// Rendez-vous à venir ou en cours, en millisecondes [début, fin[
+async function busyRanges(excludeId = null) {
+  const rows = await db.many(`SELECT starts_at, duration_min FROM appointments
+    WHERE status <> 'annule' AND starts_at + duration_min * interval '1 minute' > now() AND ($1::int IS NULL OR id <> $1)`, [excludeId]);
+  return rows.map((r) => { const s = new Date(r.starts_at).getTime(); return [s, s + (r.duration_min || 60) * 60000]; });
+}
+const overlaps = (ranges, start, end) => ranges.some(([s, e]) => start < e && end > s);
+
+// Vrai si l'horaire [startsAt, startsAt + minutes[ chevauche un autre rendez-vous (excludeId : celui qu'on déplace)
+async function slotOverlaps(startsAt, minutes, excludeId = null) {
+  const start = new Date(startsAt).getTime();
+  return overlaps(await busyRanges(excludeId), start, start + minutes * 60000);
+}
+
 // Créneaux disponibles pour les prochains jours
 async function availableSlots() {
   const s = await getSettings();
   const step = s.agenda.slot_minutes || 60;
   const rows = await db.many('SELECT weekday, start_time, end_time FROM availability ORDER BY weekday, start_time');
-  const taken = new Set((await db.many(`SELECT starts_at FROM appointments WHERE status <> 'annule' AND starts_at > now()`)).map((r) => new Date(r.starts_at).getTime()));
+  // Plages occupées (début, fin) : un créneau est refusé s'il empiète sur un rendez-vous, même de durée différente
+  const busy = await busyRanges();
   const minStart = Date.now() + (s.agenda.min_notice_hours || 12) * 3600000;
   const today = todayLocal();
   const out = [];
@@ -36,7 +51,7 @@ async function availableSlots() {
       for (let t = sh * 60 + sm; t + step <= eh * 60 + em; t += step) {
         const hhmm = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
         const at = localToUtc(date, hhmm, config.timezone);
-        if (at.getTime() < minStart || taken.has(at.getTime())) continue;
+        if (at.getTime() < minStart || overlaps(busy, at.getTime(), at.getTime() + step * 60000)) continue;
         out.push({ date, time: hhmm, starts_at: at.toISOString() });
       }
     }
@@ -61,7 +76,7 @@ module.exports = (r) => {
     const last = v.str(b.last_name, 'nom', { required: true, max: 80 });
     const email = v.email(b.email);
     const phone = v.str(b.phone, 'téléphone', { required: true, max: 30 });
-    const password = v.str(b.password, 'mot de passe', { required: true, min: 8, max: 200 });
+    const password = v.password(b.password, 'mot de passe', { email });
     if (b.consent !== true) throw new HttpError(400, 'Votre accord est nécessaire pour créer le compte', { field: 'consentement' });
     const exists = await db.one('SELECT id FROM users WHERE lower(email) = $1', [email]);
     if (exists) throw new HttpError(409, 'Un compte existe déjà avec cet e-mail', { field: 'e-mail' });
@@ -69,8 +84,13 @@ module.exports = (r) => {
       const u = await t.one(`INSERT INTO users (role, email, phone, password_hash, first_name, last_name)
         VALUES ('client', $1, $2, $3, $4, $5) RETURNING *`, [email, phone, hashPassword(password), first, last]);
       await t.query('INSERT INTO client_profiles (user_id, consent_at) VALUES ($1, now())', [u.id]);
+      // Rattache le test de vitalité passé juste avant, seulement avec son jeton secret
       const testId = v.int(b.test_id, 'test', { min: 1 });
-      if (testId) await t.query('UPDATE vitality_tests SET user_id = $1, converted = true WHERE id = $2 AND user_id IS NULL', [u.id, testId]);
+      const testToken = v.str(b.test_token, 'test', { max: 100 });
+      if (testId && testToken) {
+        await t.query('UPDATE vitality_tests SET user_id = $1, converted = true WHERE id = $2 AND token_hash = $3 AND user_id IS NULL',
+          [u.id, testId, sha256(testToken)]);
+      }
       return u;
     });
     await auth.createSession(res, user.id);
@@ -81,8 +101,13 @@ module.exports = (r) => {
   r.post('/api/auth/login', async (req, res) => {
     const email = v.email(req.body.email);
     const password = v.str(req.body.password, 'mot de passe', { required: true, max: 200 });
-    auth.rateLimit('login:' + auth.clientIp(req), 20);
-    auth.rateLimit('login:' + email, 10);
+    const ip = auth.clientIp(req);
+    auth.rateLimit('login:' + ip, 20);
+    // Par compte ET par adresse : quelqu'un qui tape exprès de mauvais mots de passe sur l'e-mail
+    // d'Annick ne la bloque plus (elle se connecte depuis une autre adresse).
+    auth.rateLimit(`login:${email}:${ip}`, 10);
+    // Plafond par compte, toutes adresses confondues, contre une attaque répartie sur de nombreuses adresses
+    auth.rateLimit('login-account:' + email, 50);
     const u = await auth.checkLogin(email, password);
     if (!u) throw new HttpError(401, 'E-mail ou mot de passe incorrect');
     await auth.createSession(res, u.id);
@@ -95,7 +120,7 @@ module.exports = (r) => {
 
   r.post('/api/auth/password', auth.requireAuth(), async (req) => {
     const current = v.str(req.body.current, 'mot de passe actuel', { required: true, max: 200 });
-    const next = v.str(req.body.next, 'nouveau mot de passe', { required: true, min: 8, max: 200 });
+    const next = v.password(req.body.next, 'nouveau mot de passe', { email: req.user.email });
     const u = await db.one('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
     if (!verifyPassword(current, u.password_hash)) throw new HttpError(400, 'Mot de passe actuel incorrect', { field: 'mot de passe actuel' });
     await db.query('UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2', [hashPassword(next), req.user.id]);
@@ -127,7 +152,7 @@ module.exports = (r) => {
   r.post('/api/auth/reset', async (req, res) => {
     auth.rateLimit('reset:' + auth.clientIp(req), 20, 60 * 60 * 1000);
     const token = v.str(req.body.token, 'lien', { required: true, max: 100 });
-    const password = v.str(req.body.password, 'mot de passe', { required: true, min: 8, max: 200 });
+    const password = v.password(req.body.password, 'mot de passe');
     const user = await db.tx(async (t) => {
       // Consommation atomique du jeton : deux requêtes simultanées ne peuvent pas l'utiliser deux fois
       const row = await t.one(`UPDATE password_resets SET used_at = now()
@@ -155,17 +180,22 @@ module.exports = (r) => {
       throw new HttpError(400, 'Réponses invalides');
     }
     const score = Math.round(answers.reduce((s, a) => s + a, 0) / (VITALITY_QUESTIONS * 3) * 100);
-    const row = await db.one(`INSERT INTO vitality_tests (user_id, first_name, contact, answers, score) VALUES ($1, $2, $3, $4, $5) RETURNING id, score`,
-      [req.user ? req.user.id : null, v.str(req.body.first_name, 'prénom', { max: 80 }), v.str(req.body.contact, 'contact', { max: 120 }), JSON.stringify(answers), score]);
-    return row;
+    // Jeton remis au seul visiteur : il prouve que c'est bien son test (contact, rattachement au compte)
+    const token = randomToken(24);
+    const row = await db.one(`INSERT INTO vitality_tests (user_id, first_name, contact, answers, score, token_hash) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, score`,
+      [req.user ? req.user.id : null, v.str(req.body.first_name, 'prénom', { max: 80 }), v.str(req.body.contact, 'contact', { max: 120 }), JSON.stringify(answers), score, sha256(token)]);
+    return { ...row, token };
   });
 
   r.post('/api/public/vitality/:id/contact', async (req) => {
     auth.rateLimit('vitality-contact:' + auth.clientIp(req), 20, 60 * 60 * 1000);
     const id = v.id(req.params.id);
+    const token = v.str(req.body.token, 'test', { required: true, max: 100 });
     const first = v.str(req.body.first_name, 'prénom', { required: true, max: 80 });
     const contact = v.str(req.body.contact, 'contact', { required: true, max: 120 });
-    await db.query('UPDATE vitality_tests SET first_name = $1, contact = $2 WHERE id = $3 AND created_at > now() - interval \'1 day\'', [first, contact, id]);
+    const row = await db.one(`UPDATE vitality_tests SET first_name = $1, contact = $2
+      WHERE id = $3 AND token_hash = $4 AND created_at > now() - interval '1 day' RETURNING id`, [first, contact, id, sha256(token)]);
+    if (!row) throw new HttpError(404, 'Test introuvable ou expiré. Refaites le test pour être recontacté.');
     return { ok: true };
   });
 
@@ -178,4 +208,5 @@ module.exports = (r) => {
 };
 
 module.exports.availableSlots = availableSlots;
+module.exports.slotOverlaps = slotOverlaps;
 module.exports.localToUtc = localToUtc;

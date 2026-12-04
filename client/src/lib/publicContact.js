@@ -1,10 +1,79 @@
-export const PUBLIC_CONTACT = {
-  whatsappNumber: "261380832020",
-  whatsappDisplay: "+261 38 08 320 20",
-  cabinetAddress: "Ivandry, Antananarivo",
-  email: "randriamasinjakaandriniaina@gmail.com",
-  deliveryArea: "Antananarivo centre",
+// Coordonnées publiques du cabinet : UNE seule source, les Paramètres du cockpit
+// (Paramètres → Cabinet), lus par /api/public/settings. Rien n'est écrit en dur ici :
+// une modification faite par Annick apparaît aussitôt sur tout le site.
+import { useEffect, useState } from "react";
+import { get } from "./api";
+
+const EMPTY = {
+  name: "Vélona",
+  practitioner: "",
+  title: "Nutritionniste",
+  address: "",
+  phone: "",
+  whatsapp: "",
+  whatsappNumber: "",
+  email: "",
+  deliveryArea: "Antananarivo",
 };
+
+let current = null;
+let currentPrices = null; // tarifs en Ariary (Paramètres → Tarifs) ; 0 = non publié
+let pending = null;
+const listeners = new Set();
+
+function toContact(settings) {
+  const c = (settings && settings.cabinet) || {};
+  const quartiers = ((settings && settings.delivery && settings.delivery.quartiers) || []).filter(Boolean);
+  const whatsapp = (c.whatsapp || "").trim();
+  return {
+    ...EMPTY,
+    name: c.name || EMPTY.name,
+    practitioner: c.practitioner || "",
+    title: c.title || EMPTY.title,
+    address: c.address || "",
+    phone: c.phone || "",
+    whatsapp,
+    whatsappNumber: whatsapp.replace(/\D/g, ""),
+    email: (c.email || "").trim(),
+    deliveryArea: quartiers.length ? `Antananarivo (${quartiers.join(", ")})` : EMPTY.deliveryArea,
+  };
+}
+
+export function loadPublicContact() {
+  if (!pending) {
+    pending = get("/public/settings")
+      .then((d) => {
+        current = toContact(d);
+        currentPrices = (d && d.prices) || {};
+        listeners.forEach((fn) => fn(current));
+      })
+      .catch(() => { pending = null; }); // nouvel essai au prochain affichage
+  }
+  return pending;
+}
+
+/** Coordonnées du cabinet ; la page se met à jour quand elles arrivent. */
+export function usePublicContact() {
+  const [contact, setContact] = useState(current || EMPTY);
+  useEffect(() => {
+    listeners.add(setContact);
+    if (current) setContact(current); else loadPublicContact();
+    return () => { listeners.delete(setContact); };
+  }, []);
+  return contact;
+}
+
+/** Tarifs publiés dans le cockpit ; null tant qu'ils ne sont pas chargés. */
+export function usePublicPrices() {
+  const [prices, setPrices] = useState(currentPrices);
+  useEffect(() => {
+    const update = () => setPrices(currentPrices);
+    listeners.add(update);
+    if (currentPrices) update(); else loadPublicContact();
+    return () => { listeners.delete(update); };
+  }, []);
+  return prices;
+}
 
 /** Réseaux sociaux affichés dans le pied de page.
  * Ajoutez uniquement des comptes réels, par exemple :
@@ -20,6 +89,8 @@ export const PRACTICAL_INFORMATION = {
   payment: "Mobile Money (MVola, Orange Money ou Airtel Money), espèces ou virement.",
 };
 
-export function whatsappLink(message = "Bonjour Vélona, j'aimerais avoir plus d'informations.") {
-  return `https://wa.me/${PUBLIC_CONTACT.whatsappNumber}?text=${encodeURIComponent(message)}`;
+/** Lien WhatsApp avec message prérempli. Sans numéro renseigné dans le cockpit : page Contact. */
+export function whatsappLink(message = "Bonjour Vélona, j'aimerais avoir plus d'informations.", contact = current) {
+  const number = contact && contact.whatsappNumber;
+  return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : "/contact";
 }

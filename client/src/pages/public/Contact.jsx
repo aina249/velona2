@@ -1,9 +1,10 @@
 import React, { useId, useState } from "react";
 import { ButtonLink } from "../../ui/kit";
-import { PUBLIC_CONTACT, whatsappLink } from "../../lib/publicContact";
+import { whatsappLink, usePublicContact } from "../../lib/publicContact";
 import PublicFooter from "./PublicFooter";
 import PublicHeader from "./PublicHeader";
 import { EmailLink, WhatsAppLink } from "./PublicContactDetails";
+import { useAuth } from "../../lib/auth";
 
 const FAQS = [
   ["Comment se passe le bilan ?", "Le bilan dure environ une heure, au cabinet ou en visio. Annick fait le point avec vous sur vos habitudes, vos contraintes et votre objectif."],
@@ -39,6 +40,10 @@ function FaqItem({ question, answer }) {
 }
 
 export default function Contact() {
+  const contact = usePublicContact(); // réaffiche les liens WhatsApp quand les coordonnées arrivent
+  const { user } = useAuth();
+  // Réservation en ligne (voie principale) : créneaux réels, confirmation et rappels automatiques
+  const bookOnline = user && user.role === "client" ? "/app/rdv" : user ? null : "/inscription";
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -78,10 +83,25 @@ export default function Contact() {
           </div>
         </section>
 
+        {bookOnline ? (
+          <section className="contact-online">
+            <div className="vac-container">
+              <div className="contact-online-card">
+                <div>
+                  <p className="vac-eyebrow">Le plus simple</p>
+                  <h2>Réservez en ligne, en 2 minutes</h2>
+                  <p>Choisissez un créneau libre, au cabinet ou en visio : confirmation immédiate, rappel la veille, report possible depuis votre espace.</p>
+                </div>
+                <ButtonLink to={bookOnline} variant="primary">{user ? "Choisir mon créneau" : "Créer mon compte et réserver"}</ButtonLink>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
         <section className="contact-reservation">
           <div className="vac-container contact-reservation-grid">
             <form className="contact-reservation-form" onSubmit={submitReservation}>
-              <h2>Réserver mon bilan</h2>
+              <h2>{bookOnline ? "Ou demandez votre bilan par WhatsApp" : "Réserver mon bilan"}</h2>
               <div className="contact-form-two-columns">
                 <label>
                   <span>Prénom</span>
@@ -160,14 +180,14 @@ export default function Contact() {
             <aside className="contact-side-stack">
               <section className="contact-details-card">
                 <div className="contact-expert">
-                  <img src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg" alt="Annick Tchuidjang" />
-                  <p><strong>Annick Tchuidjang</strong><span>Nutritionniste · répond sous 24 h</span></p>
+                  <img src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg" alt={contact.practitioner || contact.name} />
+                  <p><strong>{contact.practitioner || contact.name}</strong><span>{contact.title} · répond sous 24 h</span></p>
                 </div>
                 <h2>Nous joindre</h2>
                 <dl>
-                  <div><dt>WhatsApp</dt><dd><WhatsAppLink message="Bonjour Vélona, j'aimerais avoir plus d'informations." /></dd></div>
-                  <div><dt>E-mail</dt><dd><EmailLink /></dd></div>
-                  <div><dt>Cabinet</dt><dd>{PUBLIC_CONTACT.cabinetAddress}</dd></div>
+                  {contact.whatsapp ? <div><dt>WhatsApp</dt><dd><WhatsAppLink message="Bonjour Vélona, j'aimerais avoir plus d'informations." /></dd></div> : null}
+                  {contact.email ? <div><dt>E-mail</dt><dd><EmailLink /></dd></div> : null}
+                  {contact.address ? <div><dt>Cabinet</dt><dd>{contact.address}</dd></div> : null}
                 </dl>
               </section>
               <section className="contact-test-card">

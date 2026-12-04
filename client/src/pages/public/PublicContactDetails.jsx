@@ -1,37 +1,39 @@
 import React from "react";
-import { PUBLIC_CONTACT, whatsappLink } from "../../lib/publicContact";
+import { usePublicContact, whatsappLink } from "../../lib/publicContact";
 
 export function WhatsAppLink({ className = "", message }) {
+  const c = usePublicContact();
+  if (!c.whatsapp) return null;
   return (
     <a
       className={className}
-      href={whatsappLink(message)}
+      href={whatsappLink(message, c)}
       target="_blank"
       rel="noreferrer"
     >
-      {PUBLIC_CONTACT.whatsappDisplay}
+      {c.whatsapp}
     </a>
   );
 }
 
 export function EmailLink({ className = "" }) {
+  const c = usePublicContact();
+  if (!c.email) return null;
   return (
-    <a className={className} href={`mailto:${PUBLIC_CONTACT.email}`}>
-      {PUBLIC_CONTACT.email}
+    <a className={className} href={`mailto:${c.email}`}>
+      {c.email}
     </a>
   );
 }
 
 export function FooterContactDetails() {
+  const c = usePublicContact();
   return (
     <>
-      WhatsApp : <WhatsAppLink className="vac-footer-link" />
-      <br />
-      E-mail : <EmailLink className="vac-footer-link" />
-      <br />
-      Cabinet : {PUBLIC_CONTACT.cabinetAddress}
-      <br />
-      Livraison : {PUBLIC_CONTACT.deliveryArea}
+      {c.whatsapp ? <>WhatsApp : <WhatsAppLink className="vac-footer-link" /><br /></> : null}
+      {c.email ? <>E-mail : <EmailLink className="vac-footer-link" /><br /></> : null}
+      {c.address ? <>Cabinet : {c.address}<br /></> : null}
+      Livraison : {c.deliveryArea}
     </>
   );
 }

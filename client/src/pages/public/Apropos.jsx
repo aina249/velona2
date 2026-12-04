@@ -2,7 +2,7 @@ import React from "react";
 import { ButtonLink } from "../../ui/kit";
 import PublicHeader from "./PublicHeader";
 import PublicFooter from "./PublicFooter";
-import { whatsappLink } from "../../lib/publicContact";
+import { whatsappLink, usePublicContact } from "../../lib/publicContact";
 import "./Apropos.css";
 
 const PILLARS = [
@@ -71,6 +71,7 @@ const PUBLISHED_JOURNEY = JOURNEY.filter(
 );
 
 export default function Apropos() {
+  usePublicContact(); // réaffiche les liens WhatsApp quand les coordonnées arrivent
   return (
     <div className="vac-home vac-about-page">
       <PublicHeader activePath="/a-propos" />

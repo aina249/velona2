@@ -10,11 +10,12 @@ const { push } = require('../lib/push');
 const messages = require('../lib/messages');
 const appointments = require('../lib/appointments');
 const documents = require('../lib/documents');
+const { slotFreed } = require('../lib/waitlist');
 
 // Contenu volontairement général : la notification peut s'afficher sur un écran verrouillé
 const PUSH_MESSAGE = { title: 'Nouveau message d\'Annick', body: 'Touchez pour lire le message dans votre espace Vélona.', url: '/app/messages', tag: 'messages' };
 const PUSH_INVOICE = { title: 'Nouvelle facture', body: 'Une facture est disponible dans votre espace Vélona.', url: '/app/factures', tag: 'factures' };
-const { localToUtc } = require('./public');
+const { localToUtc, slotOverlaps } = require('./public');
 const { config } = require('../lib/core');
 
 const admin = requireAuth('admin');
@@ -38,6 +39,14 @@ function cleanConsultation(b) {
   return out;
 }
 
+// Prévient un client d'une décision d'Annick : message dans sa messagerie (trace écrite),
+// notification au contenu neutre (écran verrouillé) et e-mail.
+async function tellClient(u, senderId, text, pushMessage, subject) {
+  messages.created(await db.one('INSERT INTO messages (client_id, sender_id, body) VALUES ($1, $2, $3) RETURNING *', [u.id, senderId, text]));
+  push(u.id, pushMessage);
+  notify(u.email, subject, `Bonjour ${u.first_name},\n\n${text}\n\nVotre espace : ${config.appUrl}\n\nAnnick`);
+}
+
 async function clientExists(id) {
   const u = await db.one(`SELECT * FROM users WHERE id = $1 AND role = 'client'`, [id]);
   if (!u) throw new HttpError(404, 'Client introuvable');
@@ -56,7 +65,7 @@ module.exports = (r) => {
                 (SELECT count(DISTINCT client_id)::int FROM programs WHERE status = 'actif') AS expected
                 FROM checkins c JOIN programs p ON p.client_id = c.client_id AND p.status = 'actif'
                WHERE c.created_at >= $1::date`, [ws]),
-      db.one(`SELECT coalesce(sum(jsonb_array_length(items)), 0)::int AS n FROM meal_orders WHERE delivery_date BETWEEN $1 AND $2`, [ws, addDays(ws, 6)]),
+      db.one(`SELECT coalesce(sum(jsonb_array_length(items)), 0)::int AS n FROM meal_orders WHERE delivery_date BETWEEN $1 AND $2 AND status <> 'saute'`, [ws, addDays(ws, 6)]),
       db.one(`SELECT coalesce(sum(amount_mga), 0)::int AS n FROM invoices WHERE status = 'payee' AND paid_at >= $1::date`, [monthStart]),
       db.many(`SELECT to_char(date_trunc('month', paid_at AT TIME ZONE 'Indian/Antananarivo'), 'YYYY-MM') AS month, sum(amount_mga)::int AS total
                  FROM invoices WHERE status = 'payee' AND paid_at >= (date_trunc('month', now()) - interval '5 months')
@@ -64,7 +73,7 @@ module.exports = (r) => {
       db.many(`SELECT a.*, u.first_name, u.last_name, u.phone FROM appointments a JOIN users u ON u.id = a.client_id
                 WHERE a.status = 'confirme' AND a.starts_at >= $1::date AND a.starts_at < $1::date + 8 ORDER BY a.starts_at`, [today]),
       db.many(`SELECT quartier, status, count(*)::int AS orders, sum(jsonb_array_length(items))::int AS meals
-                 FROM meal_orders WHERE delivery_date = $1 GROUP BY quartier, status ORDER BY quartier`, [addDays(today, 1)]),
+                 FROM meal_orders WHERE delivery_date = $1 AND status <> 'saute' GROUP BY quartier, status ORDER BY quartier`, [addDays(today, 1)]),
       db.one(`SELECT count(*)::int AS n FROM messages m WHERE m.sender_id = m.client_id AND m.read_at IS NULL`),
       db.one(`SELECT count(*)::int AS n FROM checkins WHERE reviewed_at IS NULL`),
       db.one(`SELECT count(*)::int AS n FROM vitality_tests WHERE created_at > now() - interval '7 days'`),
@@ -129,7 +138,7 @@ module.exports = (r) => {
   r.get('/api/admin/clients/:id', admin, async (req) => {
     const id = v.id(req.params.id);
     const u = await clientExists(id);
-    const [profile, consultations, programs, checkins, sub, invoices, appointments, tests] = await Promise.all([
+    const [profile, consultations, programs, checkins, sub, invoices, appointments, tests, journal] = await Promise.all([
       db.one('SELECT * FROM client_profiles WHERE user_id = $1', [id]),
       db.many('SELECT * FROM consultations WHERE client_id = $1 ORDER BY consulted_at DESC, id DESC', [id]),
       db.many('SELECT * FROM programs WHERE client_id = $1 ORDER BY start_date DESC', [id]),
@@ -138,11 +147,12 @@ module.exports = (r) => {
       db.many('SELECT * FROM invoices WHERE client_id = $1 ORDER BY issued_at DESC', [id]),
       db.many('SELECT * FROM appointments WHERE client_id = $1 ORDER BY starts_at DESC', [id]),
       db.many('SELECT id, score, answers, created_at FROM vitality_tests WHERE user_id = $1 ORDER BY created_at DESC', [id]),
+      db.one('SELECT count(*) FILTER (WHERE seen_at IS NULL)::int AS unseen, count(*) FILTER (WHERE eaten_on >= current_date - 6)::int AS week FROM meal_logs WHERE client_id = $1', [id]),
     ]);
     const active = programs.find((p) => p.status === 'actif') || null;
     return {
       user: { id: u.id, email: u.email, phone: u.phone, first_name: u.first_name, last_name: u.last_name, active: u.active, created_at: u.created_at, last_login_at: u.last_login_at },
-      profile, consultations, programs, active_program: active, progress: progress(active, checkins), checkins, subscription: sub, invoices, appointments, tests,
+      profile, consultations, programs, active_program: active, progress: progress(active, checkins), checkins, subscription: sub, invoices, appointments, tests, journal,
     };
   });
 
@@ -254,6 +264,27 @@ module.exports = (r) => {
     return c;
   });
 
+  // ---------- Journal des repas du client ----------
+  // Ouvrir le journal le marque comme vu (pastille du dossier) ; un commentaire prévient le client.
+  r.get('/api/admin/clients/:id/meal-logs', admin, async (req) => {
+    const id = v.id(req.params.id);
+    await clientExists(id);
+    const to = v.date(req.query.to, 'au') || todayLocal();
+    const from = v.date(req.query.from, 'du') || addDays(to, -13);
+    const logs = await db.many(`SELECT id, eaten_on, slot, photo, note, created_at, seen_at, comment, commented_at FROM meal_logs
+      WHERE client_id = $1 AND eaten_on BETWEEN $2 AND $3 ORDER BY eaten_on DESC, created_at DESC LIMIT 300`, [id, from, to]);
+    await db.query('UPDATE meal_logs SET seen_at = now() WHERE client_id = $1 AND seen_at IS NULL', [id]);
+    return { from, to, logs };
+  });
+  r.post('/api/admin/meal-logs/:id/comment', admin, async (req) => {
+    const comment = v.str(req.body.comment, 'commentaire', { max: 1000 });
+    const row = await db.one(`UPDATE meal_logs SET comment = $1, commented_at = CASE WHEN $1::text IS NULL THEN NULL ELSE now() END, seen_at = coalesce(seen_at, now())
+      WHERE id = $2 RETURNING *`, [comment, v.id(req.params.id)]);
+    if (!row) throw new HttpError(404, 'Repas introuvable');
+    if (comment) push(row.client_id, { title: 'Annick a commenté votre repas', body: 'Touchez pour lire son conseil.', url: '/app/journal', tag: 'journal' });
+    return row;
+  });
+
   // ---------- Bibliothèque de repas ----------
   function cleanMeal(b) {
     const ingredients = Array.isArray(b.ingredients) ? b.ingredients.slice(0, 40).map((i, k) => ({
@@ -271,7 +302,9 @@ module.exports = (r) => {
       active: b.active === undefined ? true : v.bool(b.active),
     };
   }
-  r.get('/api/admin/meals', admin, async () => ({ meals: await db.many('SELECT * FROM meals ORDER BY active DESC, meal_type, name') }));
+  r.get('/api/admin/meals', admin, async () => ({ meals: await db.many(`SELECT m.*, r.avg_rating, coalesce(r.ratings, 0) AS ratings FROM meals m
+    LEFT JOIN (SELECT meal_id, round(avg(rating), 1)::float AS avg_rating, count(*)::int AS ratings FROM meal_ratings GROUP BY meal_id) r ON r.meal_id = m.id
+    ORDER BY m.active DESC, m.meal_type, m.name`) }));
   r.post('/api/admin/meals', admin, async (req) => {
     const m = cleanMeal(req.body);
     return db.one(`INSERT INTO meals (name, description, meal_type, tags, profiles, ingredients, active) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
@@ -327,13 +360,35 @@ module.exports = (r) => {
     const id = v.id(req.params.id);
     await clientExists(id);
     const b = req.body;
+    const prev = await db.one('SELECT address, quartier FROM meal_subscriptions WHERE client_id = $1', [id]);
+    // Le point GPS correspond à l'ancienne adresse : il est effacé si l'adresse ou le quartier change
+    // (le client le repositionne depuis son espace ; le livreur ne part pas vers l'ancien lieu)
+    const moved = prev && ((prev.address || '') !== (v.str(b.address, 'adresse', { max: 300 }) || '') || (prev.quartier || '') !== (v.str(b.quartier, 'quartier', { max: 100 }) || ''));
     const row = await db.one(`INSERT INTO meal_subscriptions (client_id, formula, delivery_days, address, quartier, instructions, status)
       VALUES ($1, $2, $3, $4, $5, $6, $7)
-      ON CONFLICT (client_id) DO UPDATE SET formula = $2, delivery_days = $3, address = $4, quartier = $5, instructions = $6, status = $7, updated_at = now() RETURNING *`, [
+      ON CONFLICT (client_id) DO UPDATE SET formula = $2, delivery_days = $3, address = $4, quartier = $5, instructions = $6, status = $7,
+        delivery_lat = CASE WHEN $8 THEN NULL ELSE meal_subscriptions.delivery_lat END,
+        delivery_lng = CASE WHEN $8 THEN NULL ELSE meal_subscriptions.delivery_lng END, updated_at = now() RETURNING *`, [
       id, v.oneOf(b.formula, 'formule', Object.keys(FORMULAS), { required: true }),
       v.list(b.delivery_days, 'jours', ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']),
       v.str(b.address, 'adresse', { max: 300 }), v.str(b.quartier, 'quartier', { max: 100 }), v.str(b.instructions, 'instructions', { max: 500 }),
-      v.oneOf(b.status, 'statut', ['actif', 'pause', 'arrete']) || 'actif']);
+      v.oneOf(b.status, 'statut', ['demande', 'actif', 'pause', 'arrete']) || 'actif', !!moved]);
+    if (moved) {
+      // Les livraisons pas encore parties suivent la nouvelle adresse, sans l'ancien point GPS
+      await db.query(`UPDATE meal_orders SET address = $2, quartier = $3, instructions = $4, delivery_lat = NULL, delivery_lng = NULL, updated_at = now()
+        WHERE client_id = $1 AND delivery_date >= $5 AND status IN ('a_preparer', 'pret')`, [id, row.address, row.quartier, row.instructions, todayLocal()]);
+      push(id, { title: 'Adresse de livraison modifiée', body: 'Vérifiez le point GPS dans votre espace.', url: '/app/repas', tag: 'repas' });
+    }
+    return row;
+  });
+  // Validation de la formule demandée par le client : les livraisons peuvent commencer
+  r.post('/api/admin/clients/:id/subscription/approve', admin, async (req) => {
+    const id = v.id(req.params.id);
+    const u = await clientExists(id);
+    const row = await db.one(`UPDATE meal_subscriptions SET status = 'actif', updated_at = now() WHERE client_id = $1 AND status = 'demande' RETURNING *`, [id]);
+    if (!row) throw new HttpError(400, 'Aucune demande de formule en attente pour ce client');
+    await tellClient(u, req.user.id, `Bonne nouvelle : votre formule ${FORMULAS[row.formula].label} est validée. Vos livraisons commencent dès que vos menus de la semaine sont prêts. La facture arrive dans votre espace.`,
+      { title: 'Formule repas validée', body: 'Vos livraisons vont commencer.', url: '/app/repas', tag: 'repas' }, 'Votre formule repas Vélona est validée');
     return row;
   });
 
@@ -347,21 +402,41 @@ module.exports = (r) => {
   r.post('/api/admin/appointments', admin, async (req) => {
     const b = req.body;
     const id = v.id(b.client_id, 'client');
-    await clientExists(id);
+    const u = await clientExists(id);
     const date = v.date(b.date, 'date', { required: true });
     const time = v.str(b.time, 'heure', { required: true, max: 5 });
     if (!/^\d{2}:\d{2}$/.test(time)) throw new HttpError(400, 'Heure invalide');
     const s = await getSettings();
+    const startsAt = localToUtc(date, time, config.timezone);
+    if (await slotOverlaps(startsAt, s.agenda.slot_minutes || 60)) throw new HttpError(409, 'Cet horaire chevauche un autre rendez-vous');
+    let row;
     try {
-      return await db.one(`INSERT INTO appointments (client_id, starts_at, duration_min, format, kind) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-        [id, localToUtc(date, time, config.timezone), s.agenda.slot_minutes || 60, v.oneOf(b.format, 'format', ['cabinet', 'visio']) || 'cabinet', v.oneOf(b.kind, 'type', ['bilan', 'suivi']) || 'suivi']);
+      row = await db.one(`INSERT INTO appointments (client_id, starts_at, duration_min, format, kind) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [id, startsAt, s.agenda.slot_minutes || 60, v.oneOf(b.format, 'format', ['cabinet', 'visio']) || 'cabinet', v.oneOf(b.kind, 'type', ['bilan', 'suivi']) || 'suivi']);
     } catch (e) { if (e.code === '23505') throw new HttpError(409, 'Ce créneau est déjà pris'); throw e; }
+    // Rendez-vous à venir : le client le découvre par message, notification et e-mail.
+    // (Un rendez-vous saisi après coup, pour garder la trace d'une consultation passée, reste silencieux.)
+    if (new Date(row.starts_at).getTime() > Date.now()) {
+      const when = appointments.fmtWhen(row.starts_at);
+      const where = row.format === 'visio' ? 'en visio, depuis votre espace Vélona' : `au cabinet${s.cabinet.address ? ` (${s.cabinet.address})` : ''}`;
+      await tellClient(u, req.user.id, `Je vous ai réservé un rendez-vous (${appointments.KIND_LABEL[row.kind].toLowerCase()}) le ${when}, ${where}. Si cet horaire ne vous convient pas, répondez-moi ici.`,
+        { title: 'Nouveau rendez-vous', body: `Le ${when}`, url: '/app/rdv', tag: `rdv-${row.id}` }, 'Votre rendez-vous Vélona');
+    }
+    return row;
   });
   r.put('/api/admin/appointments/:id', admin, async (req) => {
     const st = v.oneOf(req.body.status, 'statut', ['confirme', 'termine', 'annule', 'absent'], { required: true });
-    const row = await db.one('UPDATE appointments SET status = $1 WHERE id = $2 RETURNING *', [st, v.id(req.params.id)]);
-    if (!row) throw new HttpError(404, 'Rendez-vous introuvable');
-    if (st === 'annule') video.deleteRoom(row.video_room);
+    const id = v.id(req.params.id);
+    const before = await db.one('SELECT status, starts_at FROM appointments WHERE id = $1', [id]);
+    if (!before) throw new HttpError(404, 'Rendez-vous introuvable');
+    const row = await db.one('UPDATE appointments SET status = $1 WHERE id = $2 RETURNING *', [st, id]);
+    if (st === 'annule') { video.deleteRoom(row.video_room); if (before.status === 'confirme') slotFreed(row.starts_at); }
+    // Annulation par Annick d'un rendez-vous encore à venir : le client est prévenu
+    if (st === 'annule' && before.status === 'confirme' && new Date(row.starts_at).getTime() > Date.now()) {
+      const u = await clientExists(row.client_id);
+      await tellClient(u, req.user.id, `Je suis désolée, je dois annuler votre rendez-vous du ${appointments.fmtWhen(row.starts_at)}. Choisissez un nouveau créneau dans votre espace (Rendez-vous), ou répondez-moi ici.`,
+        { title: 'Rendez-vous annulé', body: 'Choisissez un nouveau créneau dans votre espace.', url: '/app/rdv', tag: `rdv-${row.id}` }, 'Votre rendez-vous Vélona est annulé');
+    }
     return row;
   });
   // Annick déplace un rendez-vous (n'importe quel horaire) ; le client est prévenu par message, notification et e-mail
@@ -374,8 +449,10 @@ module.exports = (r) => {
     if (!/^\d{2}:\d{2}$/.test(time)) throw new HttpError(400, 'Heure invalide');
     const startsAt = localToUtc(date, time, config.timezone);
     if (startsAt.getTime() < Date.now()) throw new HttpError(400, 'Choisissez un horaire à venir');
+    if (await slotOverlaps(startsAt, a.duration_min || 60, a.id)) throw new HttpError(409, 'Cet horaire chevauche un autre rendez-vous');
     const format = v.oneOf(req.body.format, 'format', ['cabinet', 'visio']) || a.format;
     const row = await appointments.reschedule(a, startsAt, format);
+    slotFreed(a.starts_at); // l'ancien horaire se libère
     const before = appointments.fmtWhen(a.starts_at);
     const when = appointments.fmtWhen(row.starts_at);
     const text = `Bonjour ${a.first_name}, j'ai déplacé votre rendez-vous du ${before} au ${when} (${format === 'visio' ? 'en visio' : 'au cabinet'}). Si cet horaire ne vous convient pas, répondez-moi ici.`;
@@ -406,6 +483,7 @@ module.exports = (r) => {
       await t.query('DELETE FROM availability');
       for (const r0 of rows) await t.query('INSERT INTO availability (weekday, start_time, end_time) VALUES ($1, $2, $3)', r0);
     });
+    slotFreed(null); // nouveaux horaires : la liste d'attente est prévenue s'il y a des créneaux libres
     return { ok: true };
   });
 
@@ -473,6 +551,9 @@ module.exports = (r) => {
     const inv = await db.one(`UPDATE invoices SET status = 'payee', paid_at = now(), method = coalesce($1, method), payment_ref = coalesce($2, payment_ref)
       WHERE id = $3 AND status IN ('en_attente', 'declaree') RETURNING *`, [method, v.str(req.body.ref, 'référence', { max: 100 }), v.id(req.params.id)]);
     if (!inv) throw new HttpError(400, 'Cette facture ne peut pas être confirmée');
+    const u = await db.one('SELECT id, email, first_name FROM users WHERE id = $1', [inv.client_id]);
+    push(u.id, { title: 'Paiement reçu', body: `Facture ${inv.number} réglée. Merci !`, url: '/app/factures', tag: `facture-${inv.id}` });
+    notify(u.email, `Paiement reçu · facture ${inv.number}`, `Bonjour ${u.first_name},\n\nJ'ai bien reçu votre paiement de ${inv.amount_mga.toLocaleString('fr-FR')} MGA pour la facture ${inv.number}. Merci !\nLa facture acquittée est téléchargeable dans votre espace : ${config.appUrl}/app/factures\n\nAnnick`);
     return inv;
   });
   r.post('/api/admin/invoices/:id/reject', admin, async (req) => {

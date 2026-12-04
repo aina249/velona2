@@ -1,23 +1,27 @@
 import React from "react";
 import { ButtonLink } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
-import { whatsappLink } from "../../lib/publicContact";
+import { whatsappLink, usePublicContact, usePublicPrices } from "../../lib/publicContact";
+import { mga } from "../../lib/util";
 import PublicFooter from "./PublicFooter";
 import PublicHeader from "./PublicHeader";
 
 const FORMULES = [
   {
+    key: "essentiel",
     name: "Essentiel",
     amount: "5 repas par semaine",
     description: "Vos déjeuners de la semaine, pour bien manger au travail.",
   },
   {
+    key: "equilibre",
     name: "Équilibre",
     amount: "10 repas par semaine",
     description: "Déjeuners et dîners du lundi au vendredi, pour des résultats durables.",
     featured: true,
   },
   {
+    key: "serenite",
     name: "Sérénité",
     amount: "14 repas par semaine",
     description: "Deux repas par jour, toute la semaine. Vous ne pensez plus à rien.",
@@ -55,6 +59,9 @@ const MENUS = [
 ];
 
 export default function Repas() {
+  usePublicContact(); // réaffiche les liens WhatsApp quand les coordonnées arrivent
+  const prices = usePublicPrices() || {}; // Paramètres → Tarifs ; 0 = prix non publié
+  const published = FORMULES.some((f) => prices[f.key] > 0);
   return (
     <div className="vac-home vac-meals-page">
       <PublicHeader activePath="/repas" />
@@ -133,7 +140,7 @@ export default function Repas() {
           <div className="vac-container">
             <div className="meals-section-heading">
               <h2>Trois formules au choix</h2>
-              <p>Le prix dépend de votre programme et de vos besoins. Il vous est indiqué après le bilan.</p>
+              <p>{published ? <>Prix par semaine{prices.livraison > 0 ? <>, livraison {mga(prices.livraison)} par passage</> : null}. Votre formule est validée avec Annick avant la première livraison.</> : "Le prix dépend de votre programme et de vos besoins. Il vous est indiqué après le bilan."}</p>
             </div>
             <div className="meals-formulas-grid">
               {FORMULES.map((formule) => (
@@ -143,6 +150,7 @@ export default function Repas() {
                 >
                   <h3>{formule.name}</h3>
                   <p className="meal-formula-amount">{formule.amount}</p>
+                  {prices[formule.key] > 0 ? <p className="programme-price meal-formula-price">{mga(prices[formule.key])} <small>/ semaine</small></p> : null}
                   <p>{formule.description}</p>
                   <a
                     href={whatsappLink(`Bonjour Vélona, je souhaite choisir la formule ${formule.name}.`)}

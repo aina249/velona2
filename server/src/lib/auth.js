@@ -68,8 +68,16 @@ function rateLimit(key, max = 10, windowMs = 15 * 60 * 1000) {
 }
 setInterval(() => { const now = Date.now(); for (const [k, a] of attempts) if (now > a.reset) attempts.delete(k); }, 60000).unref();
 
+// Adresse du visiteur pour la limite de tentatives.
+// Sans proxy (TRUST_PROXY absent, cas local) : l'adresse réelle de la connexion. L'en-tête
+// X-Forwarded-For est ignoré, sinon il suffirait de le changer à chaque essai pour ne jamais être bloqué.
+// Derrière un proxy de confiance : la DERNIÈRE adresse de l'en-tête, celle ajoutée par le proxy
+// (les précédentes peuvent avoir été inventées par le visiteur).
 function clientIp(req) {
-  return (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+  const socketIp = req.socket.remoteAddress || '';
+  if (!config.trustProxy) return socketIp;
+  const chain = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return chain.length ? chain[chain.length - 1] : socketIp;
 }
 
 async function checkLogin(email, password) {

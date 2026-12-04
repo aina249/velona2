@@ -4,12 +4,12 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { db, config, todayLocal, addDays, mondayOf, WEEKDAYS_FR } = require('./core');
+const { db, v, config, todayLocal, addDays, mondayOf, WEEKDAYS_FR } = require('./core');
 const { HttpError } = require('./http');
 
 // ---------- Paramètres ----------
 const DEFAULT_SETTINGS = {
-  cabinet: { name: 'Vélona', practitioner: 'Annick Tchuidjang', title: 'Nutritionniste', address: 'Ivandry, Antananarivo', city: 'Antananarivo', phone: '', whatsapp: '+261 38 08 320 20', email: 'randriamasinjakaandriniaina@gmail.com' },
+  cabinet: { name: 'Vélona', practitioner: 'Annick Tchuidjang', title: 'Nutritionniste', address: 'Ivandry, Antananarivo', city: 'Antananarivo', phone: '', whatsapp: '+261 38 08 320 20', email: '' },
   prices: { bilan: 0, suivi: 0, programme_30: 0, programme_60: 0, programme_90: 0, essentiel: 0, equilibre: 0, serenite: 0, livraison: 0 },
   payment: { mvola: '', orange_money: '', airtel_money: '', instructions: 'Indiquez votre nom et le numéro de facture en référence du paiement.' },
   agenda: { slot_minutes: 60, min_notice_hours: 12, days_ahead: 21, change_notice_hours: 12, max_reschedules: 2 },
@@ -24,13 +24,27 @@ async function getSettings() {
   return out;
 }
 
+// Vérification de chaque paramètre : une valeur aberrante (durée de créneau négative, horizon de
+// réservation énorme, prix négatif…) pourrait bloquer le calcul des créneaux ou fausser les factures.
+const num = (min, max) => (x, k) => v.int(x, k, { required: true, min, max });
+const text = (max) => (x, k) => v.str(x, k, { max }) || '';
+const SETTINGS_RULES = {
+  cabinet: { name: text(80), practitioner: text(120), title: text(80), address: text(200), city: text(80), phone: text(40), whatsapp: text(40),
+    email: (x, k) => (x ? v.email(x, k) : '') },
+  prices: Object.fromEntries(Object.keys(DEFAULT_SETTINGS.prices).map((k) => [k, num(0, 100000000)])),
+  payment: { mvola: text(40), orange_money: text(40), airtel_money: text(40), instructions: text(500) },
+  agenda: { slot_minutes: num(15, 240), min_notice_hours: num(0, 168), days_ahead: num(1, 90), change_notice_hours: num(0, 168), max_reschedules: num(0, 10) },
+  delivery: { days: (x, k) => v.list(x, k, WEEKDAYS_FR, { max: 7 }), quartiers: (x, k) => v.list(x, k, null, { max: 60 }).map((q) => q.trim()).filter(Boolean) },
+  messaging: { auto_reply: text(1000) },
+};
+
 async function saveSettings(patch) {
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     if (patch[key] === undefined) continue;
-    if (typeof patch[key] !== 'object' || Array.isArray(patch[key])) throw new HttpError(400, 'Paramètres invalides');
-    // Ne garde que les clés connues
+    if (typeof patch[key] !== 'object' || patch[key] === null || Array.isArray(patch[key])) throw new HttpError(400, 'Paramètres invalides');
+    // Ne garde que les clés connues, chacune vérifiée
     const clean = {};
-    for (const k of Object.keys(DEFAULT_SETTINGS[key])) if (patch[key][k] !== undefined) clean[k] = patch[key][k];
+    for (const k of Object.keys(DEFAULT_SETTINGS[key])) if (patch[key][k] !== undefined) clean[k] = SETTINGS_RULES[key][k](patch[key][k], k);
     await db.query(`INSERT INTO settings (key, value) VALUES ($1, $2::jsonb)
       ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value`, [key, clean]);
   }
@@ -102,7 +116,7 @@ async function generateOrders(weekStart) {
 
 // Liste de courses : somme des ingrédients (par portion) des repas à préparer sur la période.
 async function shoppingList(from, to) {
-  const orders = await db.many(`SELECT items FROM meal_orders WHERE delivery_date BETWEEN $1 AND $2 AND status <> 'incident'`, [from, to]);
+  const orders = await db.many(`SELECT items FROM meal_orders WHERE delivery_date BETWEEN $1 AND $2 AND status NOT IN ('incident', 'saute')`, [from, to]);
   const counts = new Map();
   for (const o of orders) for (const it of o.items) if (it.meal_id) counts.set(it.meal_id, (counts.get(it.meal_id) || 0) + 1);
   if (!counts.size) return { meals: [], ingredients: [] };
@@ -183,6 +197,13 @@ async function computeAlerts() {
   for (const p of ending) {
     alerts.push({ type: 'fin_programme', level: 'info', client_id: p.client_id, client: `${p.first_name} ${p.last_name}`.trim(),
       title: `Programme ${p.kind} jours terminé le ${p.end_date.split('-').reverse().join('/')} : proposer la suite` });
+  }
+  // 5. Formules repas demandées par un client, en attente de validation
+  const requests = await db.many(`SELECT s.client_id, s.formula, u.first_name, u.last_name FROM meal_subscriptions s JOIN users u ON u.id = s.client_id
+     WHERE s.status = 'demande' AND u.active ORDER BY s.updated_at`);
+  for (const s of requests) {
+    alerts.push({ type: 'repas', level: 'warning', client_id: s.client_id, client: `${s.first_name} ${s.last_name}`.trim(),
+      title: `Formule repas ${FORMULAS[s.formula].label} à valider` });
   }
   const order = { danger: 0, warning: 1, info: 2 };
   return alerts.sort((a, b) => order[a.level] - order[b.level]);

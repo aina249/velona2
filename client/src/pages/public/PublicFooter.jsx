@@ -2,10 +2,10 @@ import React from "react";
 import { Link } from "../../lib/router";
 import { PUBLIC_SOCIALS } from "../../lib/publicContact";
 import { FooterContactDetails } from "./PublicContactDetails";
+import { LEGAL_PAGES } from "./Legal";
 
 /** Footer partagé des pages publiques.
- * Les coordonnées restent centralisées dans publicContact.js, afin que les
- * pages ne retombent jamais sur les anciens textes factices des maquettes.
+ * Les coordonnées viennent des Paramètres du cockpit (voir lib/publicContact.js).
  */
 export default function PublicFooter() {
   return (
@@ -67,6 +67,14 @@ export default function PublicFooter() {
           <p className="vac-footer-legal">
             Conseils en nutrition et hygiène de vie, ne remplace pas un avis
             médical.
+          </p>
+          <p className="vac-footer-legal">
+            {LEGAL_PAGES.map(([to, label], i) => (
+              <React.Fragment key={to}>
+                {i ? " · " : null}
+                <Link to={to} className="vac-footer-link">{label}</Link>
+              </React.Fragment>
+            ))}
           </p>
         </div>
       </div>

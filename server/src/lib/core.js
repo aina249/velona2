@@ -21,6 +21,9 @@ const config = {
   port: parseInt(process.env.PORT || '3000', 10),
   databaseUrl: process.env.DATABASE_URL || 'postgres://velona:velona@127.0.0.1:5432/velona',
   cookieSecure: process.env.COOKIE_SECURE === 'true',
+  // true seulement derrière un proxy (Caddy, Nginx) qui écrit lui-même X-Forwarded-For.
+  // Sinon, cet en-tête est fourni par le visiteur et ne doit pas servir à l'identifier.
+  trustProxy: process.env.TRUST_PROXY === 'true',
   uploadsDir: path.resolve(process.env.UPLOADS_DIR || path.join(__dirname, '..', '..', 'uploads')),
   publicDir: path.resolve(process.env.PUBLIC_DIR || path.join(__dirname, '..', '..', 'public')),
   appUrl: process.env.APP_URL || 'http://localhost:3000',
@@ -83,6 +86,12 @@ const db = {
 
 // ---------- Validation ----------
 const bad = (field, msg) => { throw new HttpError(400, msg, { field }); };
+// Mots de passe parmi les plus utilisés (listes publiques de fuites), refusés même s'ils respectent la longueur
+const COMMON_PASSWORDS = new Set([
+  'password', 'password1', 'password123', 'motdepasse', 'motdepasse1', 'azerty123', 'azertyuiop', 'qwerty123', 'qwertyuiop',
+  'abc12345', 'abcd1234', 'iloveyou1', 'bonjour1', 'bonjour123', 'soleil123', 'madagascar', 'madagascar1', 'antananarivo',
+  'velona123', 'velona2026', 'admin123', 'welcome1', 'azerty1234', '1q2w3e4r', '1qaz2wsx', 'a1b2c3d4', 'p@ssw0rd', 'passw0rd',
+]);
 const v = {
   str(x, field, { required = false, max = 500, min = 0 } = {}) {
     if (x === undefined || x === null || (typeof x === 'string' && x.trim() === '')) {
@@ -116,6 +125,26 @@ const v = {
     if (!x) { if (required) bad(field, `Le champ « ${field} » est obligatoire`); return null; }
     if (typeof x !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x) || isNaN(Date.parse(x + 'T00:00:00Z'))) bad(field, `Date invalide pour « ${field} »`);
     return x;
+  },
+  // Nouveau mot de passe : 8 caractères minimum, lettres ET chiffres ou symboles, pas un mot de passe courant,
+  // pas l'identifiant de l'adresse e-mail. (Le mot de passe actuel, lui, se vérifie avec v.str.)
+  password(x, field = 'mot de passe', { email } = {}) {
+    const s = v.str(x, field, { required: true, min: 8, max: 200 });
+    const low = s.toLowerCase();
+    if (COMMON_PASSWORDS.has(low)) bad(field, 'Ce mot de passe est trop courant. Choisissez-en un autre.');
+    if (/^(.)\1+$/.test(s)) bad(field, 'Le mot de passe ne doit pas répéter un seul caractère');
+    if (!/\p{L}/u.test(s) || !/[^\p{L}]/u.test(s)) bad(field, 'Mélangez des lettres et au moins un chiffre ou un symbole');
+    const local = String(email || '').split('@')[0].toLowerCase();
+    if (local.length >= 4 && low.includes(local)) bad(field, 'Le mot de passe ne doit pas reprendre votre adresse e-mail');
+    return s;
+  },
+  // Instant précis (ex. créneau « 2026-12-07T06:00:00.000Z ») renvoyé au format ISO
+  instant(x, field, { required = false } = {}) {
+    const s = v.str(x, field, { required, max: 40 });
+    if (s === null) return null;
+    const t = Date.parse(s);
+    if (Number.isNaN(t)) bad(field, `Date invalide pour « ${field} »`);
+    return new Date(t).toISOString();
   },
   email(x, field = 'e-mail', { required = true } = {}) {
     const s = v.str(x, field, { required, max: 200 });

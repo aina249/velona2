@@ -3,11 +3,11 @@
 Application web installable (PWA) pour Vélona, nutrition & hygiène de vie à Antananarivo.
 Trois espaces dans une seule application :
 
-| Espace | Adresse | Pour qui |
-|---|---|---|
-| **Espace client** | `/app` | Les clients : test de vitalité, inscription, rendez-vous, check-in hebdomadaire, courbes, menus, repas livrés, messagerie, factures, fiche de renseignements |
-| **Cockpit** | `/cockpit` | Annick : tableau de bord, alertes, dossiers clients, fiche de consultation, programmes, menus, agenda, check-ins, messagerie, facturation, prospects, paramètres |
-| **Cuisine** | `/cuisine` | Équipe cuisine et livraison : production du jour, liste de courses, étiquettes, feuille de route |
+| Espace            | Adresse    | Pour qui                                                                                                                                                         |
+| ----------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Espace client** | `/app`     | Les clients : test de vitalité, inscription, rendez-vous, check-in hebdomadaire, courbes, menus, repas livrés, messagerie, factures, fiche de renseignements     |
+| **Cockpit**       | `/cockpit` | Annick : tableau de bord, alertes, dossiers clients, fiche de consultation, programmes, menus, agenda, check-ins, messagerie, facturation, prospects, paramètres |
+| **Cuisine**       | `/cuisine` | Équipe cuisine et livraison : production du jour, liste de courses, étiquettes, feuille de route                                                                 |
 
 Le test de vitalité public est à l'adresse `/test` : c'est le lien à mettre sur le site et sur les réseaux sociaux.
 
@@ -97,7 +97,7 @@ sudo systemctl enable --now velona
 
 ### e. HTTPS (obligatoire)
 
-Placez l'application derrière **Caddy** (certificat automatique, voir `Caddyfile.example`) ou Nginx. Mettez `COOKIE_SECURE=true` dans `.env`. L'installation sur téléphone et le mode hors ligne exigent HTTPS.
+Placez l'application derrière **Caddy** (certificat automatique, voir `Caddyfile.example`) ou Nginx. Mettez `COOKIE_SECURE=true` et `TRUST_PROXY=true` dans `.env` (sans proxy, laissez `TRUST_PROXY` absent : l'en-tête `X-Forwarded-For` serait alors fourni par le visiteur et ne doit pas servir à limiter les tentatives de connexion). L'installation sur téléphone et le mode hors ligne exigent HTTPS.
 
 ### Variante Docker
 
@@ -241,10 +241,11 @@ Copiez aussi ces sauvegardes hors du serveur (autre machine ou stockage chiffré
 
 1. **Paramètres → Tarifs** : saisir les prix en Ariary (bilan, programmes, formules repas).
 2. **Paramètres → Paiement** : numéros MVola / Orange Money / Airtel Money affichés aux clients.
-3. **Paramètres → Livraison & agenda** : jours de livraison, quartiers desservis, durée des créneaux, délai pour qu'un client déplace ou annule un rendez-vous (12 h par défaut) et nombre de reports possibles en ligne (2 par défaut).
-4. **Agenda → Mes horaires** : plages de consultation (les clients réservent dedans).
-5. **Repas & menus** : vérifier et compléter les 16 plats de départ (ingrédients **par portion** : ils calculent la liste de courses).
-6. **Paramètres → Équipe** : créer le compte de la personne en cuisine.
+3. Les tarifs renseignés s'affichent aussi sur le site public (Programmes, Repas livrés) ; un tarif à 0 affiche « indiqué après le bilan ».
+4. **Paramètres → Livraison & agenda** : jours de livraison, quartiers desservis, durée des créneaux, délai pour qu'un client déplace ou annule un rendez-vous (12 h par défaut) et nombre de reports possibles en ligne (2 par défaut).
+5. **Agenda → Mes horaires** : plages de consultation (les clients réservent dedans).
+6. **Repas & menus** : vérifier et compléter les 16 plats de départ (ingrédients **par portion** : ils calculent la liste de courses).
+7. **Paramètres → Équipe** : créer le compte de la personne en cuisine.
 
 ### Le cycle d'un client
 
@@ -252,8 +253,11 @@ Copiez aussi ces sauvegardes hors du serveur (autre machine ou stockage chiffré
 2. Pendant le bilan, Annick remplit la **consultation** (mesures, IMC et ratio calculés, bilan biologique, évaluation) puis crée le **programme** (30, 60 ou 90 jours, objectif chiffré) : la facture part automatiquement.
 3. Annick compose ses **menus de la semaine** (onglet Menus du dossier, bouton « Copier la semaine précédente »).
 4. Chaque semaine, le client fait son **check-in** ; Annick le consulte et répond, la réponse arrive dans sa messagerie.
-5. S'il a une **formule repas**, la cuisine clique sur « Générer » : commandes, production, liste de courses, étiquettes (avec allergies) et feuille de route par quartier.
-6. Le client paie par mobile money et touche **« J'ai payé »** avec la référence ; Annick **confirme** dans Facturation.
+5. S'il choisit une **formule repas**, Annick reçoit la demande (alerte du tableau de bord, notification, e-mail) et la **valide** dans le dossier, onglet Repas, puis établit la facture. Une fois la formule active, la cuisine clique sur « Générer » : commandes, production, liste de courses, étiquettes (avec allergies) et feuille de route par quartier.
+6. Entre deux check-ins, le client tient son **journal des repas** (photo de l'assiette et/ou description) ; Annick le consulte dans l'onglet Journal du dossier et commente, le client est notifié. Absent un jour ? Il **saute une livraison** jusqu'à l'avant-veille (Repas livrés) : elle disparaît de la production et des courses, la cuisine et Annick sont prévenues.
+7. Il note les plats reçus (1 à 5 étoiles, Repas livrés → Livraisons reçues) : la moyenne et les avis apparaissent dans Repas & menus. Si aucun créneau ne lui convient, il s'inscrit sur la **liste d'attente** (Rendez-vous) : il est prévenu dès qu'un rendez-vous est annulé ou déplacé, ou qu'Annick ouvre des horaires (Agenda → Liste d'attente).
+8. Annick publie des **fiches conseils** (Cockpit → Fiches conseils) ; les clients les lisent sur leur accueil. Trois fiches de départ sont fournies en brouillon : à relire avant publication.
+9. Le client paie par mobile money et touche **« J'ai payé »** avec la référence ; Annick **confirme** dans Facturation.
 
 ### Automatique
 
@@ -271,13 +275,33 @@ npm run seed:demo     # 5 clients FICTIFS (mot de passe : demo-velona-2026), à 
 
 ## 6. Tests
 
+Les tests tournent sur une **base dédiée**, jamais sur la base de travail (`DATABASE_URL`) :
+ils créent des comptes, des rendez-vous et des factures de test.
+
+Une seule fois, créez une base vide et indiquez-la dans `server/.env` :
+
 ```bash
-cd server && npm start &      # sur une base de démonstration
-npm test                      # 41 tests : sécurité, inscription, mot de passe oublié, notifications push, messagerie temps réel, check-in, rendez-vous (report, fichier agenda), PDF, visio, factures, menus, cuisine
-npm run test:video            # 11 tests unitaires de la visio Daily (sans réseau ni serveur)
-npm run test:push             # 5 tests unitaires du push (dont le vecteur officiel RFC 8291)
-npm run test:pdf              # 7 tests unitaires des PDF (structure du fichier, accents, mise en page)
+createdb -U postgres -O velona velona_test
+# server/.env
+TEST_DATABASE_URL=postgres://velona:MOT_DE_PASSE@127.0.0.1:5433/velona_test
 ```
+
+Puis :
+
+```bash
+cd server
+npm test        # prépare la base de test (migrations + démo), lance un serveur de test sur le port 3101
+                # (sans e-mail réel ni visio Daily), puis exécute toutes les suites :
+                #  - 58 tests de bout en bout : sécurité, mots de passe, chevauchements de rendez-vous, paramètres, inscription, export et suppression du compte, journal des repas, livraison sautée,
+                #    fiches conseils, liste d'attente, notes des plats, mot de passe oublié, push, messagerie temps réel,
+                #    check-in, rendez-vous (report, limite de réservations, fichier agenda), formule repas validée
+                #    par Annick, notifications au client, PDF, visio, factures, menus, cuisine
+                #  - 11 tests de la visio Daily, 5 du push (vecteur officiel RFC 8291), 7 des PDF
+```
+
+`npm test` refuse de démarrer si `TEST_DATABASE_URL` est absent ou désigne la même base que
+`DATABASE_URL`. Les suites unitaires se lancent aussi seules (`npm run test:video`, `test:push`, `test:pdf`),
+et `BASE=http://localhost:3101 npm run test:api` relance les tests de bout en bout contre un serveur déjà démarré.
 
 ---
 
@@ -285,7 +309,8 @@ npm run test:pdf              # 7 tests unitaires des PDF (structure du fichier,
 
 - Toute l'application parle de **nutrition et d'hygiène de vie**, jamais de diagnostic ni de prescription. Le titre affiché est « Nutritionniste » (modifiable dans Paramètres → Cabinet) : ne pas afficher « Dr » tant que l'inscription à l'Ordre n'est pas obtenue.
 - Le consentement est recueilli à l'inscription (date enregistrée).
-- Faire relire les conditions générales et la politique de confidentialité par un juriste malgache (loi n° 2014-038 sur la protection des données personnelles).
+- Les pages **Mentions légales** (`/mentions-legales`), **Confidentialité** (`/confidentialite`) et **Conditions d'utilisation** (`/conditions`) reprennent les coordonnées de Paramètres → Cabinet. Compléter les mentions légales (NIF, STAT, hébergeur) et faire relire ces textes par un juriste malgache (loi n° 2014-038) avant l'ouverture au public.
+- Droits des clients : Profil → « Télécharger mes données » (fichier JSON complet) et « Supprimer mon compte » (données de suivi effacées, factures conservées).
 - Conservation des repas : les étiquettes indiquent « au congélateur dès réception » pour les repas prévus 3 jours ou plus après la livraison. Faire valider ces règles d'hygiène par Annick.
 
 ## 8. Pistes pour la V2

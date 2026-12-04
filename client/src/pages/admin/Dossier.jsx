@@ -13,8 +13,9 @@ import { Icon } from '../../ui/icons';
 import ProfileForm, { profilePayload } from '../shared/ProfileForm';
 import Chat from '../shared/Chat';
 import { InvoiceView } from '../client/Profil';
+import MealJournal from '../shared/MealJournal';
 
-const TABS = [['apercu', 'Aperçu'], ['fiche', 'Fiche'], ['consultations', 'Consultations'], ['programme', 'Programme'], ['checkins', 'Check-ins'], ['menus', 'Menus'], ['repas', 'Repas'], ['factures', 'Factures'], ['messages', 'Messages']];
+const TABS = [['apercu', 'Aperçu'], ['fiche', 'Fiche'], ['consultations', 'Consultations'], ['programme', 'Programme'], ['checkins', 'Check-ins'], ['journal', 'Journal'], ['menus', 'Menus'], ['repas', 'Repas'], ['factures', 'Factures'], ['messages', 'Messages']];
 
 export default function Dossier({ params }) {
   const { query } = useRoute();
@@ -42,14 +43,15 @@ export default function Dossier({ params }) {
                   <Button size="sm" icon="plus" onClick={() => setTab('consultations')}>Consultation</Button>
                 </div>
               </div>
-              <Tabs tabs={TABS.map(([k, l]) => [k, l, k === 'factures' && unpaid ? unpaid : k === 'checkins' ? d.checkins.filter((c) => !c.reviewed_at).length || null : null])} value={tab} onChange={setTab} />
+              <Tabs tabs={TABS.map(([k, l]) => [k, l, k === 'factures' && unpaid ? unpaid : k === 'checkins' ? d.checkins.filter((c) => !c.reviewed_at).length || null : k === 'journal' ? (d.journal && d.journal.unseen) || null : null])} value={tab} onChange={setTab} />
               {tab === 'apercu' ? <Apercu d={d} setTab={setTab} /> : null}
               {tab === 'fiche' ? <FicheTab d={d} reload={state.reload} /> : null}
               {tab === 'consultations' ? <Consultations d={d} reload={state.reload} /> : null}
               {tab === 'programme' ? <Programme d={d} reload={state.reload} /> : null}
               {tab === 'checkins' ? <CheckinsTab d={d} reload={state.reload} /> : null}
+              {tab === 'journal' ? <JournalTab clientId={id} onSeen={state.reload} /> : null}
               {tab === 'menus' ? <MenuPlanner clientId={id} profile={d.profile} subscription={d.subscription} /> : null}
-              {tab === 'repas' ? <RepasTab d={d} reload={state.reload} /> : null}
+              {tab === 'repas' ? <RepasTab key={d.subscription ? d.subscription.updated_at : 'aucun'} d={d} reload={state.reload} /> : null}
               {tab === 'factures' ? <FacturesTab d={d} reload={state.reload} /> : null}
               {tab === 'messages' ? <Card pad={false} className="chat-card"><Chat path={`/admin/clients/${id}/messages`} otherName={u.first_name} templates={MSG_TEMPLATES(u.first_name)} /></Card> : null}
             </>
@@ -105,7 +107,7 @@ function Apercu({ d, setTab }) {
           {next ? <p><strong>{fmtDateTime(next.starts_at)}</strong><br /><span className="muted small">{next.kind === 'bilan' ? 'Bilan' : 'Suivi'} · {next.format}</span>{next.client_note ? <span className="block small">« {next.client_note} »</span> : null}</p> : <p className="muted">Aucun</p>}
         </Card>
         <Card title="Repas livrés" action={<Button variant="ghost" size="sm" onClick={() => setTab('repas')}>Gérer</Button>}>
-          {d.subscription ? <p><strong>{FORMULA_LABELS[d.subscription.formula]}</strong> · <StatusBadge map={{ actif: ['Active', 'ok'], pause: ['En pause', 'warn'], arrete: ['Arrêtée', 'muted'] }} value={d.subscription.status} /><br /><span className="muted small">{d.subscription.quartier} · {d.subscription.delivery_days.join(', ')}</span></p> : <p className="muted">Pas d'abonnement</p>}
+          {d.subscription ? <p><strong>{FORMULA_LABELS[d.subscription.formula]}</strong> · <StatusBadge map={SUBSCRIPTION_STATUS} value={d.subscription.status} /><br /><span className="muted small">{d.subscription.quartier} · {d.subscription.delivery_days.join(', ')}</span></p> : <p className="muted">Pas d'abonnement</p>}
         </Card>
         {d.tests.length ? <Card title="Test de vitalité"><p><strong className="kpi">{d.tests[0].score}</strong>/100 <span className="muted small">le {fmtDate(d.tests[0].created_at)}</span></p></Card> : null}
       </div>
@@ -431,12 +433,21 @@ export function MenuPlanner({ clientId, profile, subscription }) {
 }
 
 // ---------- Repas livrés ----------
+const SUBSCRIPTION_STATUS = { demande: ['Demande à valider', 'warn'], actif: ['Active', 'ok'], pause: ['En pause', 'warn'], arrete: ['Arrêtée', 'muted'] };
+
 function RepasTab({ d, reload }) {
   const s = d.subscription;
   const [f, setF] = useState(s ? { ...s } : { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: (d.profile && d.profile.address) || '', quartier: (d.profile && d.profile.quartier) || '', instructions: '', status: 'actif' });
   const { run, busy } = useSubmit(async () => { await put(`/admin/clients/${d.user.id}/subscription`, f); reload(); }, { success: 'Abonnement enregistré' });
+  const approve = useSubmit(async () => { await post(`/admin/clients/${d.user.id}/subscription/approve`); reload(); }, { success: 'Formule validée : le client est prévenu' });
   return (
     <form className="stack" onSubmit={(e) => { e.preventDefault(); run(); }}>
+      {s && s.status === 'demande' ? (
+        <Notice tone="warn" title={`Demande de formule ${FORMULA_LABELS[s.formula]}`}>
+          <p>Le client a choisi cette formule (livraison le {s.delivery_days.join(' et ')}{s.quartier ? `, ${s.quartier}` : ''}). Aucune commande n'est générée avant votre validation. Pensez à établir la facture (onglet Factures).</p>
+          <div className="row-actions"><Button type="button" icon="check" loading={approve.busy} onClick={() => approve.run()}>Valider la demande</Button></div>
+        </Notice>
+      ) : null}
       <div className="formulas">
         {Object.entries(FORMULA_LABELS).map(([k, l]) => (
           <button key={k} type="button" className={`formula ${f.formula === k ? 'on' : ''}`} aria-pressed={f.formula === k} onClick={() => setF({ ...f, formula: k })}><span className="formula-name">{l}</span><span className="muted small">{FORMULA_DESC[k]}</span></button>
@@ -450,7 +461,7 @@ function RepasTab({ d, reload }) {
             <Field label="Quartier"><Input value={f.quartier} onChange={(e) => setF({ ...f, quartier: e.target.value })} /></Field>
           </div>
           <Field label="Instructions de livraison"><Textarea value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} /></Field>
-          <div className="field"><span className="label">Statut</span><Pills label="Statut" options={[['actif', 'Actif'], ['pause', 'En pause'], ['arrete', 'Arrêté']]} value={f.status} onChange={(v) => setF({ ...f, status: v || 'actif' })} /></div>
+          <div className="field"><span className="label">Statut</span><Pills label="Statut" options={[...(f.status === 'demande' ? [['demande', 'À valider']] : []), ['actif', 'Actif'], ['pause', 'En pause'], ['arrete', 'Arrêté']]} value={f.status} onChange={(v) => setF({ ...f, status: v || 'actif' })} /></div>
         </div>
       </Card>
       <div className="row-actions"><Button type="submit" icon="check" loading={busy}>Enregistrer l'abonnement</Button></div>
@@ -537,5 +548,27 @@ export function NewInvoice({ clientId, clients, onClose, onDone }) {
         <Button variant="ghost" icon="plus" size="sm" className="self-start" onClick={() => setLines([...lines, { label: '', amount_mga: '' }])}>Ajouter une ligne</Button>
       </div>
     </Modal>
+  );
+}
+
+// ---------- Journal des repas ----------
+// Ouvrir l'onglet marque les repas comme vus ; chaque conseil est notifié au client.
+function JournalTab({ clientId, onSeen }) {
+  const state = useLoad(`/admin/clients/${clientId}/meal-logs`);
+  useEffect(() => { if (state.data) onSeen(); }, [!!state.data]); // met à jour la pastille de l'onglet
+  const comment = useSubmit(async (log, text) => {
+    const row = await post(`/admin/meal-logs/${log.id}/comment`, { comment: text || null });
+    state.setData((d) => ({ ...d, logs: d.logs.map((l) => (l.id === row.id ? { ...l, ...row } : l)) }));
+  }, { success: 'Conseil envoyé au client' });
+  return (
+    <Async state={state}>
+      {({ logs }) => (
+        <div className="stack">
+          <p className="muted small">Les 14 derniers jours. Le client photographie ou décrit ses repas ; votre conseil lui est notifié.</p>
+          <MealJournal logs={logs} onComment={(l, t) => comment.run(l, t)} busy={comment.busy} practitioner="Vous"
+            emptyText="Le client n'a encore rien noté. Invitez-le à photographier ses repas (Accueil → Journal des repas)." />
+        </div>
+      )}
+    </Async>
   );
 }

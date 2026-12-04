@@ -5204,3 +5204,167 @@ textarea.input {
   flex: 1 1 100%;
   min-width: 0;
 }
+
+/* Tuile pleine largeur (accueil client : journal des repas) */
+.tiles .tile-wide {
+  grid-column: 1 / -1;
+}
+
+/* Journal des repas */
+.journal-row {
+  align-items: flex-start;
+}
+.journal-photo img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.journal-note {
+  margin: 4px 0 0;
+  white-space: pre-line;
+}
+.journal-advice {
+  margin: 8px 0 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--ink);
+}
+.journal-comment-form {
+  margin-top: 8px;
+}
+
+/* Fiches conseils */
+.tip-article h1 {
+  margin: 12px 0 8px;
+  font-family: var(--font-head);
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+.tip-summary {
+  margin: 0 0 16px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.tip-body p {
+  margin: 0 0 12px;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+/* Notes des plats livrés */
+.stars {
+  display: flex;
+  gap: 4px;
+}
+.star {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  opacity: 0.45; /* étoile vide : visible mais discrète */
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.star.on {
+  color: var(--terra);
+  opacity: 1;
+}
+.star:focus-visible {
+  outline: 3px solid var(--green-soft);
+  border-radius: 6px;
+}
+.rating-row {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rating-row:last-child {
+  border-bottom: 0;
+}
+.meal-rating {
+  color: var(--terra);
+  font-weight: 700;
+}
+.meal-reviews .list-row {
+  align-items: flex-start;
+}
+
+/* Parcours de démarrage (accueil client) */
+.onboarding .eyebrow {
+  margin: 0 0 2px;
+}
+.onboarding-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.onboarding-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.onboarding-head p {
+  margin: 4px 0 0;
+}
+.onboarding-steps {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.onboarding-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+.onboarding-step .grow {
+  display: grid;
+  gap: 2px;
+}
+.onboarding-step:hover {
+  border-color: var(--green);
+}
+.onboarding-step:focus-visible {
+  outline: 3px solid var(--green-soft);
+  outline-offset: 2px;
+}
+.onboarding-mark {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--green-pale);
+  color: var(--green-text, var(--green));
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.onboarding-step.is-next {
+  border-color: var(--green);
+  background: var(--green-pale);
+}
+.onboarding-step.is-next .onboarding-mark {
+  background: var(--green);
+  color: var(--white);
+}
+.onboarding-step.is-done strong {
+  color: var(--muted);
+  font-weight: 600;
+}
+.onboarding-step.is-done .onboarding-mark {
+  background: var(--green);
+  color: var(--white);
+}

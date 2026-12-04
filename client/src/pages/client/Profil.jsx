@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { post, put } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Link } from '../../lib/router';
+import { Link, navigate } from '../../lib/router';
 import { useLoad, fmtDate, mga, INVOICE_STATUS, PAY_METHODS } from '../../lib/util';
 import { Async, Avatar, Button, Card, Empty, Field, Input, Modal, PageHeader, PasswordInput, Pills, StatusBadge, useSubmit, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
@@ -12,6 +12,7 @@ import ThemeSettings from '../shared/ThemeSettings';
 export default function Profil() {
   const { user, logout } = useAuth();
   const [pwd, setPwd] = useState(false);
+  const [del, setDel] = useState(false);
   return (
     <div className="page">
       <PageHeader title="Mon profil" />
@@ -35,10 +36,19 @@ export default function Profil() {
         </Card>
         <PushSettings />
         <ThemeSettings />
-        <Notice icon="leaf">Vos données servent uniquement à votre suivi et ne sont jamais transmises à des tiers. Pour les consulter ou les supprimer, écrivez à Annick.</Notice>
+        <Card title="Mes données" pad={false}>
+          <p className="muted small card-foot">Elles servent uniquement à votre suivi, ne sont jamais vendues ni utilisées pour de la publicité.</p>
+          <ul className="list">
+            <li><a href="/api/me/export" download className="list-row link-row"><span className="list-icon"><Icon name="download" size={18} /></span><span className="grow">Télécharger mes données</span><Icon name="chevron" size={18} /></a></li>
+            <li><Link to="/confidentialite" className="list-row link-row"><span className="list-icon"><Icon name="eye" size={18} /></span><span className="grow">Politique de confidentialité</span><Icon name="chevron" size={18} /></Link></li>
+            <li><Link to="/conditions" className="list-row link-row"><span className="list-icon"><Icon name="list" size={18} /></span><span className="grow">Conditions d'utilisation</span><Icon name="chevron" size={18} /></Link></li>
+            <li><button type="button" className="list-row link-row danger" onClick={() => setDel(true)}><span className="list-icon"><Icon name="x" size={18} /></span><span className="grow">Supprimer mon compte</span></button></li>
+          </ul>
+        </Card>
         <p className="auth-legal">Conseils en nutrition et hygiène de vie, ne remplace pas un avis médical.</p>
       </div>
       {pwd ? <PasswordModal onClose={() => setPwd(false)} /> : null}
+      {del ? <DeleteAccountModal onClose={() => setDel(false)} /> : null}
     </div>
   );
 }
@@ -50,7 +60,7 @@ export function PasswordModal({ onClose }) {
     <Modal title="Changer mon mot de passe" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button loading={busy} onClick={() => run()}>Enregistrer</Button></>}>
       <div className="stack">
         <Field label="Mot de passe actuel"><PasswordInput autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>
-        <Field label="Nouveau mot de passe" hint="8 caractères minimum"><PasswordInput autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label="Nouveau mot de passe" hint="8 caractères minimum, avec des lettres et au moins un chiffre ou un symbole"><PasswordInput autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
       </div>
     </Modal>
   );
@@ -161,6 +171,32 @@ export function InvoiceView({ invoice, onClose, client, cabinet, admin = false }
         </table>
         <p className="small">Statut : {INVOICE_STATUS[i.status][0]}{i.paid_at ? ` le ${fmtDate(i.paid_at)}` : ''}{i.method ? ` · ${PAY_METHODS[i.method]}` : ''}{i.payment_ref ? ` · réf. ${i.payment_ref}` : ''}</p>
         <p className="muted small">Vélona · Nutrition & hygiène de vie · Conseils en nutrition, ne remplace pas un avis médical.</p>
+      </div>
+    </Modal>
+  );
+}
+
+// Suppression définitive du compte : mot de passe + confirmation tapée, pour éviter toute erreur
+export function DeleteAccountModal({ onClose }) {
+  const { setUser } = useAuth();
+  const [f, setF] = useState({ password: '', confirm: '' });
+  const { run, busy } = useSubmit(async () => {
+    await post('/me/delete', f);
+    setUser(null);
+    navigate('/', { replace: true });
+  }, { success: 'Votre compte a été supprimé' });
+  const ready = f.password && f.confirm === 'SUPPRIMER';
+  return (
+    <Modal title="Supprimer mon compte" onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button variant="danger" loading={busy} disabled={!ready} onClick={() => run()}>Supprimer définitivement</Button></>}>
+      <div className="stack">
+        <Notice tone="danger" title="Cette action est définitive">
+          Votre fiche, vos mesures, vos photos, vos consultations, vos messages, vos menus, vos rendez-vous et vos livraisons
+          seront effacés. Seules vos factures sont conservées, comme l'exige la comptabilité.
+        </Notice>
+        <p className="muted small">Pensez à <a href="/api/me/export" download>télécharger vos données</a> avant, si vous souhaitez les garder.</p>
+        <Field label="Mot de passe"><PasswordInput autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+        <Field label="Tapez SUPPRIMER pour confirmer"><Input autoComplete="off" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value.toUpperCase() })} /></Field>
       </div>
     </Modal>
   );

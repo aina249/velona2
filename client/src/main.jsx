@@ -12,6 +12,7 @@ import { ToastProvider, Loading } from "./ui/kit";
 import { applyTheme, useThemeSync } from "./lib/theme";
 import { startLive, stopLive } from "./lib/live";
 import { useUnread } from "./lib/unread";
+import { usePublicContact } from "./lib/publicContact";
 import { Icon } from "./ui/icons";
 import { Login, Register, ForcePassword, ForgotPassword, ResetPassword } from "./pages/public/Auth";
 import Test from "./pages/public/Test";
@@ -21,13 +22,27 @@ import Programmes from "./pages/public/Programmes";
 import RepasPublic from "./pages/public/Repas";
 import Apropos from "./pages/public/Apropos";
 import Contact from "./pages/public/Contact";
+import { MentionsLegales, Confidentialite, Conditions } from "./pages/public/Legal";
+
+// Espaces réservés aux comptes connectés
+const PRIVATE_AREAS = ["app", "cockpit", "cuisine"];
+
+// Pages légales : accessibles à tous, connecté ou non
+const LEGAL_ROUTES = {
+  "/mentions-legales": MentionsLegales,
+  "/confidentialite": Confidentialite,
+  "/conditions": Conditions,
+};
 import HomeClient from "./pages/client/Home";
 import Suivi, { Checkin } from "./pages/client/Suivi";
 import Menus, { Repas } from "./pages/client/Menus";
 import Rdv from "./pages/client/Rdv";
+import Journal from "./pages/client/Journal";
+import Conseils from "./pages/client/Conseils";
 import Profil, { Fiche, Factures } from "./pages/client/Profil";
 import Chat from "./pages/shared/Chat";
 import Visio from "./pages/shared/Visio";
+import NotFound, { InnerNotFound } from "./pages/shared/NotFound";
 import "./styles.css";
 import "./styles/public-polish.css";
 
@@ -39,6 +54,7 @@ const AdminApp = lazy(() => import("./pages/admin/AdminApp"));
 const KitchenApp = lazy(() => import("./pages/kitchen/KitchenApp"));
 
 function ClientMessages() {
+  const cabinet = usePublicContact(); // nom et titre modifiables dans Paramètres → Cabinet
   return (
     <div className="page page-chat">
       <div className="chat-head">
@@ -50,8 +66,8 @@ function ClientMessages() {
           height="44"
         />
         <div>
-          <strong>Annick Tchuidjang</strong>
-          <p className="muted small">Nutritionniste · répond sous 24 h</p>
+          <strong>{cabinet.practitioner || cabinet.name}</strong>
+          <p className="muted small">{cabinet.title} · répond sous 24 h</p>
         </div>
       </div>
       <Chat path="/me/messages" />
@@ -69,6 +85,9 @@ const CLIENT_ROUTES = [
   ["/app", HomeClient],
   ["/app/suivi", Suivi],
   ["/app/checkin", Checkin],
+  ["/app/journal", Journal],
+  ["/app/conseils", Conseils],
+  ["/app/conseils/:id", Conseils],
   ["/app/menus", Menus],
   ["/app/repas", Repas],
   ["/app/rdv", Rdv],
@@ -89,7 +108,7 @@ const NAV = [
 function ClientShell() {
   const { path } = useRoute();
   const route = CLIENT_ROUTES.find(([p]) => matchPath(p, path));
-  const Page = route ? route[1] : Home;
+  const Page = route ? route[1] : InnerNotFound; // adresse inconnue dans l'espace client : page 404
   const active = (p) => (p === "/app" ? path === "/app" : path.startsWith(p));
   const unread = useUnread("client");
   const badge = (p) =>
@@ -165,10 +184,14 @@ function Root() {
       "/repas",
       "/a-propos",
       "/contact",
+      ...Object.keys(LEGAL_ROUTES),
     ];
 
+    const area = path.split("/")[1];
+
     if (!user) {
-      if (!publicRoutes.includes(path)) {
+      // Espace réservé : connexion. Adresse inconnue : page 404 (pas de redirection trompeuse).
+      if (!publicRoutes.includes(path) && PRIVATE_AREAS.includes(area)) {
         navigate("/connexion", { replace: true });
       }
       return;
@@ -186,10 +209,10 @@ function Root() {
     // Lien de réinitialisation ouvert alors qu'une session est déjà active :
     // on laisse la page s'afficher (elle remplace la session après succès).
     if (path === "/reinitialiser") return;
+    // Pages légales : consultables aussi une fois connecté (liens depuis le profil)
+    if (LEGAL_ROUTES[path]) return;
 
-    // Vérification des routes autorisées selon le rôle.
-    const area = path.split("/")[1];
-
+    // Vérification des espaces autorisés selon le rôle (une adresse inconnue affiche la page 404).
     const allowed =
       user.role === "admin"
         ? ["cockpit", "cuisine", "test"]
@@ -197,7 +220,7 @@ function Root() {
         ? ["cuisine"]
         : ["app", "test"];
 
-    if (!allowed.includes(area)) {
+    if (PRIVATE_AREAS.includes(area) && !allowed.includes(area)) {
       navigate(homeFor(user), { replace: true });
     }
   }, [user, path]);
@@ -219,12 +242,17 @@ function Root() {
   if (path === "/repas") return <RepasPublic />;
   if (path === "/a-propos") return <Apropos />;
   if (path === "/contact") return <Contact />;
+  if (LEGAL_ROUTES[path]) {
+    const LegalPage = LEGAL_ROUTES[path];
+    return <LegalPage />;
+  }
   if (path === "/reinitialiser") return <ResetPassword />;
   if (!user) {
     if (path === "/mot-de-passe-oublie") return <ForgotPassword />;
     if (path === "/inscription") return <Register />;
     if (path === "/connexion") return <Login />;
-    return <Home />;
+    if (path === "/") return <Home />;
+    return PRIVATE_AREAS.includes(path.split("/")[1]) ? <Loading /> : <NotFound />;
   }
   if (path === "/") return <Home />;
   if (user.must_change_password) return <ForcePassword />;
@@ -242,7 +270,8 @@ function Root() {
       </Suspense>
     );
   if (area === "app" && user.role === "client") return <ClientShell />;
-  return <Loading />;
+  // Espace d'un autre rôle : redirection en cours. Sinon, adresse inconnue.
+  return PRIVATE_AREAS.includes(area) ? <Loading /> : <NotFound />;
 }
 
 const rootEl = document.getElementById("root");

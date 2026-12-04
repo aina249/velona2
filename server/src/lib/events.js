@@ -55,6 +55,11 @@ function conversation(clientId, event, data = {}) {
   for (const c of conns) if (c.userId === clientId || c.role === 'admin') write(c, event, payload);
 }
 
+// Ferme tout de suite les flux d'un utilisateur (compte supprimé)
+function disconnectUser(userId) {
+  for (const c of [...conns]) if (c.userId === userId) close(c);
+}
+
 const stats = () => ({ connections: conns.size });
 
-module.exports = { open, conversation, stats };
+module.exports = { open, conversation, disconnectUser, stats };

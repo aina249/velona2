@@ -200,7 +200,7 @@ export function ResetPassword() {
     <AuthLayout title="Nouveau mot de passe" subtitle="Choisissez un mot de passe que vous n'utilisez pas ailleurs.">
       <form onSubmit={submit} className="stack">
         <ErrorBox error={error} />
-        <Field label="Nouveau mot de passe" hint="8 caractères minimum"><PasswordInput autoComplete="new-password" minLength={8} required autoFocus value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label="Nouveau mot de passe" hint="8 caractères minimum, avec des lettres et au moins un chiffre ou un symbole"><PasswordInput autoComplete="new-password" minLength={8} required autoFocus value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
         <Field label="Confirmer"><PasswordInput autoComplete="new-password" minLength={8} required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
         <Button type="submit" loading={busy} className="block">Enregistrer et me connecter</Button>
       </form>
@@ -221,7 +221,7 @@ export function Register() {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
-      await register({ ...f, test_id: query.test ? parseInt(query.test, 10) : undefined });
+      await register({ ...f, test_id: query.test ? parseInt(query.test, 10) : undefined, test_token: query.t || undefined });
       navigate('/app/rdv?bienvenue=1', { replace: true });
     } catch (err) { setError(err); }
     finally { setBusy(false); }
@@ -236,10 +236,14 @@ export function Register() {
         </div>
         <Field label="Téléphone / WhatsApp" error={fieldErr('téléphone')}><Input type="tel" autoComplete="tel" placeholder="+261 34 …" required value={f.phone} onChange={set('phone')} /></Field>
         <Field label="E-mail" error={fieldErr('e-mail')}><Input type="email" autoComplete="email" required value={f.email} onChange={set('email')} /></Field>
-        <Field label="Mot de passe" hint="8 caractères minimum" error={fieldErr('mot de passe')}><PasswordInput autoComplete="new-password" minLength={8} required value={f.password} onChange={set('password')} /></Field>
+        <Field label="Mot de passe" hint="8 caractères minimum, avec des lettres et au moins un chiffre ou un symbole" error={fieldErr('mot de passe')}><PasswordInput autoComplete="new-password" minLength={8} required value={f.password} onChange={set('password')} /></Field>
         <label className={`check ${fieldErr('consentement') ? 'has-error' : ''}`}>
           <input type="checkbox" checked={f.consent} onChange={set('consent')} />
-          <span>J'accepte que mes données soient utilisées pour mon suivi nutritionnel. Elles restent confidentielles et ne sont jamais transmises à des tiers.</span>
+          <span>
+            J'accepte que mes données, y compris de santé, soient utilisées pour mon suivi nutritionnel, selon la{' '}
+            <a href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>, et j'accepte les{' '}
+            <a href="/conditions" target="_blank" rel="noopener">conditions d'utilisation</a>. Elles ne sont jamais vendues ni utilisées pour de la publicité.
+          </span>
         </label>
         {fieldErr('consentement') ? <p className="error-text">{fieldErr('consentement')}</p> : null}
         <Button type="submit" loading={busy} className="block">Créer mon compte</Button>
@@ -268,7 +272,7 @@ export function ForcePassword() {
       <form onSubmit={submit} className="stack">
         <ErrorBox error={error} />
         <Field label="Mot de passe temporaire"><PasswordInput autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></Field>
-        <Field label="Nouveau mot de passe" hint="8 caractères minimum"><PasswordInput autoComplete="new-password" minLength={8} required value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+        <Field label="Nouveau mot de passe" hint="8 caractères minimum, avec des lettres et au moins un chiffre ou un symbole"><PasswordInput autoComplete="new-password" minLength={8} required value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
         <Field label="Confirmer"><PasswordInput autoComplete="new-password" minLength={8} required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
         <Button type="submit" loading={busy} className="block">Enregistrer</Button>
         <Button variant="ghost" onClick={logout}>Se déconnecter</Button>

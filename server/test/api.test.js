@@ -1,8 +1,20 @@
 'use strict';
 // Tests de bout en bout de l'API (serveur lancé sur BASE, base avec données de démonstration).
-// Lancement : node test/api.test.js
+// Lancement conseillé : npm test (test/run-local.js prépare une base de test et un serveur dédiés).
+// Lancement direct contre un serveur déjà démarré : BASE=http://localhost:3000 node test/api.test.js
+//
+// Les tests ne passent que par l'API, sauf un (réinitialisation du mot de passe, dont le jeton n'existe
+// que dans l'e-mail) qui écrit en base : il n'est lancé que si TEST_DATABASE_URL est défini, jamais
+// sur la base de travail de server/.env.
 const assert = require('assert');
+const { readEnvFile } = require('./env');
 const BASE = process.env.BASE || 'http://localhost:3000';
+const fileEnv = readEnvFile();
+const envOf = (k, fallback) => process.env[k] || fileEnv[k] || fallback;
+// Comptes créés par le seed (mêmes variables que src/seed.js)
+const ADMIN = { email: envOf('ADMIN_EMAIL', 'annick@velona.test'), password: envOf('ADMIN_PASSWORD', 'Annick-Velona-2026') };
+const KITCHEN = { email: envOf('KITCHEN_EMAIL', 'cuisine@velona.test'), password: envOf('KITCHEN_PASSWORD', 'Cuisine-Velona-2026') };
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL || '';
 
 function agent() {
   let cookie = '';
@@ -22,8 +34,9 @@ function agent() {
 }
 
 const results = [];
+class Skip extends Error {}
 async function test(name, fn) {
-  try { await fn(); results.push(['OK', name]); } catch (e) { results.push(['ÉCHEC', name, e.message]); }
+  try { await fn(); results.push(['OK', name]); } catch (e) { results.push([e instanceof Skip ? 'IGNORÉ' : 'ÉCHEC', name, e.message]); }
 }
 
 (async () => {
@@ -32,7 +45,7 @@ async function test(name, fn) {
   const admin = agent();
   const kitchen = agent();
   const email = `test${Date.now()}@velona.test`;
-  let testId, clientId, invoiceId, slot, visioId;
+  let testId, testToken, clientId, invoiceId, slot, visioId, photoName;
 
   await test('CSRF : requête sans en-tête refusée', async () => {
     const r = await fetch(BASE + '/api/auth/login', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } });
@@ -40,7 +53,13 @@ async function test(name, fn) {
   });
   await test('Test de vitalité public', async () => {
     const r = await anon('POST', '/api/public/vitality', { answers: [3, 2, 2, 1, 1, 0, 2, 3, 1, 2, 2, 1] });
-    assert.strictEqual(r.status, 200); assert.strictEqual(r.data.score, 56); testId = r.data.id;
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.data.score, 56); testId = r.data.id; testToken = r.data.token;
+    assert.ok(testToken && testToken.length >= 20, 'jeton secret remis au visiteur');
+  });
+  await test('Test de vitalité : contact seulement avec le jeton du test', async () => {
+    assert.strictEqual((await anon('POST', `/api/public/vitality/${testId}/contact`, { first_name: 'Pirate', contact: 'x' })).status, 400, 'sans jeton');
+    assert.strictEqual((await anon('POST', `/api/public/vitality/${testId}/contact`, { first_name: 'Pirate', contact: 'x', token: 'faux-jeton-de-test-0000000' })).status, 404, 'mauvais jeton');
+    assert.strictEqual((await anon('POST', `/api/public/vitality/${testId}/contact`, { first_name: 'Test', contact: '034 00 000 00', token: testToken })).status, 200);
   });
   await test('Test de vitalité : réponses invalides refusées', async () => {
     const r = await anon('POST', '/api/public/vitality', { answers: [9] });
@@ -51,7 +70,7 @@ async function test(name, fn) {
     assert.strictEqual(r.status, 400);
   });
   await test('Inscription', async () => {
-    const r = await client('POST', '/api/auth/register', { first_name: 'Test', last_name: 'Client', email, phone: '+261 34 11 111 11', password: 'motdepasse123', consent: true, test_id: testId });
+    const r = await client('POST', '/api/auth/register', { first_name: 'Test', last_name: 'Client', email, phone: '+261 34 11 111 11', password: 'motdepasse123', consent: true, test_id: testId, test_token: testToken });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data)); clientId = r.data.user.id;
   });
   await test('Inscription en double refusée', async () => {
@@ -76,6 +95,7 @@ async function test(name, fn) {
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     const r = await client('POST', '/api/me/checkins', { weight: '72,4', waist: 85, energy: 4, sleep: 'bon', note: 'Bonne semaine', photo: png });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.strictEqual(r.data.weight, 72.4); assert.ok(r.data.photo);
+    photoName = r.data.photo;
     const f = await client('GET', '/api/files/' + r.data.photo); assert.strictEqual(f.status, 200);
     const other = await anon('GET', '/api/files/' + r.data.photo); assert.strictEqual(other.status, 401);
   });
@@ -126,6 +146,26 @@ async function test(name, fn) {
     const icsAnon = await fetch(`${BASE}/api/me/appointments/${id}/calendar.ics`); assert.strictEqual(icsAnon.status, 401);
     const c = await client('POST', `/api/me/appointments/${id}/cancel`); assert.strictEqual(c.status, 200);
   });
+  await test('Réservations : nombre limité de rendez-vous à venir, date invalide refusée proprement', async () => {
+    const list = await client('GET', '/api/me/appointments');
+    const max = list.data.rules.max_upcoming;
+    const free = list.data.slots;
+    const booked = [];
+    let upcoming = list.data.appointments.filter((a) => a.status === 'confirme' && new Date(a.starts_at) > new Date()).length;
+    for (let i = 0; upcoming < max; i++, upcoming++) {
+      const b = await client('POST', '/api/me/appointments', { starts_at: free[i].starts_at, format: 'cabinet', kind: 'suivi' });
+      assert.strictEqual(b.status, 200, JSON.stringify(b.data)); booked.push(b.data.id);
+    }
+    const over = await client('POST', '/api/me/appointments', { starts_at: free[booked.length].starts_at, format: 'cabinet' });
+    assert.strictEqual(over.status, 400, 'au-delà de la limite : refusé');
+    for (const id of booked) assert.strictEqual((await client('POST', `/api/me/appointments/${id}/cancel`)).status, 200);
+    const bad = await client('POST', '/api/me/appointments', { starts_at: 'n’importe quoi', format: 'cabinet' });
+    assert.strictEqual(bad.status, 400, 'date invalide : erreur 400, pas 500');
+    const badMove = await client('POST', `/api/me/appointments/${visioId}/reschedule`, { starts_at: '2026-99-99' });
+    assert.strictEqual(badMove.status, 400);
+    assert.strictEqual((await fetch(BASE + '/%E0%A4%A')).status, 404, 'URL mal encodée : 404, pas 500');
+    assert.strictEqual((await client('GET', '/api/me/appointments/%E0%A4%A/calendar.ics')).status, 404);
+  });
   await test('Visio : salle fermée avant l’heure, accès réservé au client', async () => {
     const r = await client('GET', `/api/me/appointments/${visioId}/video`);
     assert.strictEqual(r.status, 425, JSON.stringify(r.data)); assert.ok(r.data.details.opens_at);
@@ -142,20 +182,58 @@ async function test(name, fn) {
     const r = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', delivery_lat: -18.8792, delivery_lng: 47.5079 });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data));
     assert.strictEqual(r.data.delivery_lat, -18.8792); assert.strictEqual(r.data.delivery_lng, 47.5079);
+    assert.strictEqual(r.data.status, 'demande', 'une nouvelle formule attend la validation d’Annick');
+    const pause = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', status: 'pause' });
+    assert.strictEqual(pause.status, 400, 'pas de pause sur une formule non validée');
+    const again = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', delivery_lat: -18.8792, delivery_lng: 47.5079, status: 'actif' });
+    assert.strictEqual(again.data.status, 'demande', 'le client ne peut pas s’activer lui-même');
+  });
+  await test('Parcours de démarrage : étapes suivies par le serveur', async () => {
+    const fresh = agent();
+    await fresh('POST', '/api/auth/register', { first_name: 'Nouveau', last_name: 'Client', email: `nouveau${Date.now()}@velona.test`, phone: '1', password: 'motdepasse123', consent: true });
+    const start = (await fresh('GET', '/api/me/dashboard')).data.onboarding;
+    assert.deepStrictEqual([start.profile, start.booked, start.checkin, start.journal], [false, false, false, false], 'tout est à faire');
+    assert.ok(start.push === null || start.push === false, 'notifications : non activées (ou non configurées)');
+    // Le client de test a déjà réservé et fait un check-in
+    let o = (await client('GET', '/api/me/dashboard')).data.onboarding;
+    assert.strictEqual(o.booked, true); assert.strictEqual(o.checkin, true); assert.strictEqual(o.profile, false, 'fiche encore incomplète');
+    await client('PUT', '/api/me/profile', { birth_date: '1990-05-12', activity_level: 'sedentaire', reason: 'Retrouver de l’énergie' });
+    o = (await client('GET', '/api/me/dashboard')).data.onboarding;
+    assert.strictEqual(o.profile, true, 'fiche complétée');
   });
   await test('Message client + réponse automatique', async () => {
     const r = await client('POST', '/api/me/messages', { body: 'Bonjour Annick' }); assert.strictEqual(r.status, 200);
     const l = await client('GET', '/api/me/messages'); assert.strictEqual(l.data.messages.length, 2); assert.ok(l.data.messages[1].automatic);
   });
   await test('Connexion admin (mauvais mot de passe refusé)', async () => {
-    const bad = await admin('POST', '/api/auth/login', { email: 'annick@velona.test', password: 'faux' }); assert.strictEqual(bad.status, 401);
-    const r = await admin('POST', '/api/auth/login', { email: 'annick@velona.test', password: 'Annick-Velona-2026' }); assert.strictEqual(r.status, 200);
+    const bad = await admin('POST', '/api/auth/login', { email: ADMIN.email, password: 'faux-mot-de-passe' }); assert.strictEqual(bad.status, 401);
+    const r = await admin('POST', '/api/auth/login', ADMIN); assert.strictEqual(r.status, 200);
   });
   await test('Tableau de bord du cockpit', async () => {
     const r = await admin('GET', '/api/admin/dashboard');
     assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.ok(r.data.kpis.active_clients >= 5); assert.strictEqual(r.data.revenue.length, 6);
     assert.ok(r.data.alerts.some((a) => a.type === 'silence'), 'alerte silence attendue');
     assert.ok(r.data.alerts.some((a) => a.type === 'glycemie'), 'alerte glycémie attendue');
+    assert.ok(r.data.alerts.some((a) => a.type === 'repas' && a.client_id === clientId), 'demande de formule repas signalée');
+  });
+  await test('Formule repas : validée par Annick, le client est prévenu', async () => {
+    const forbidden = await client('POST', `/api/admin/clients/${clientId}/subscription/approve`); assert.strictEqual(forbidden.status, 403);
+    const r = await admin('POST', `/api/admin/clients/${clientId}/subscription/approve`); assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+    assert.strictEqual(r.data.status, 'actif');
+    const twice = await admin('POST', `/api/admin/clients/${clientId}/subscription/approve`); assert.strictEqual(twice.status, 400, 'plus rien à valider');
+    const m = await client('GET', '/api/me/messages'); assert.ok(m.data.messages.some((x) => /formule .* est validée/.test(x.body)), 'message de validation');
+    const pause = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', delivery_lat: -18.8792, delivery_lng: 47.5079, status: 'pause' });
+    assert.strictEqual(pause.data.status, 'pause');
+    const back = await client('PUT', '/api/me/meals', { formula: 'equilibre', delivery_days: ['lundi', 'jeudi'], address: 'Lot test', quartier: 'Ivandry', delivery_lat: -18.8792, delivery_lng: 47.5079, status: 'actif' });
+    assert.strictEqual(back.data.status, 'actif', 'reprise libre de la même formule validée');
+  });
+  await test('Agenda d’Annick : rendez-vous créé puis annulé, le client est prévenu', async () => {
+    const date = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10); // hors des créneaux proposés en ligne
+    const a = await admin('POST', '/api/admin/appointments', { client_id: clientId, date, time: '07:15', format: 'cabinet', kind: 'suivi' });
+    assert.strictEqual(a.status, 200, JSON.stringify(a.data));
+    let m = await client('GET', '/api/me/messages'); assert.ok(m.data.messages.some((x) => x.body.startsWith('Je vous ai réservé un rendez-vous')), 'message de création');
+    const c = await admin('PUT', `/api/admin/appointments/${a.data.id}`, { status: 'annule' }); assert.strictEqual(c.data.status, 'annule');
+    m = await client('GET', '/api/me/messages'); assert.ok(m.data.messages.some((x) => x.body.startsWith('Je suis désolée, je dois annuler')), 'message d’annulation');
   });
   await test('Visio côté cockpit : même fenêtre d’ouverture, rendez-vous inconnu refusé', async () => {
     const r = await admin('GET', `/api/admin/appointments/${visioId}/video`); assert.strictEqual(r.status, 425, JSON.stringify(r.data));
@@ -180,6 +258,14 @@ async function test(name, fn) {
     const r = await client('POST', `/api/me/invoices/${invoiceId}/declare`, { method: 'mvola', ref: 'MV123' }); assert.strictEqual(r.data.status, 'declaree');
     const twice = await client('POST', `/api/me/invoices/${invoiceId}/declare`, { method: 'mvola', ref: 'MV123' }); assert.strictEqual(twice.status, 400);
     const c = await admin('POST', `/api/admin/invoices/${invoiceId}/confirm`, {}); assert.strictEqual(c.data.status, 'payee');
+    // Le client reçoit un e-mail « Paiement reçu » (journalisé même sans serveur SMTP)
+    let sent = false;
+    for (let i = 0; i < 10 && !sent; i++) {
+      const e = await admin('GET', '/api/admin/emails');
+      sent = e.data.emails.some((x) => x.to_addr === email && x.subject.startsWith('Paiement reçu'));
+      if (!sent) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(sent, 'e-mail de confirmation de paiement');
   });
   await test('Menu de la semaine (cockpit → client)', async () => {
     const meals = (await admin('GET', '/api/admin/meals')).data.meals;
@@ -195,7 +281,9 @@ async function test(name, fn) {
     assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.strictEqual(r.data.ingredients[0].qty, 70);
   });
   await test('Cuisine : génération, production, courses', async () => {
-    const k = await kitchen('POST', '/api/auth/login', { email: 'cuisine@velona.test', password: 'Cuisine-Velona-2026' }); assert.strictEqual(k.status, 200);
+    const k = await kitchen('POST', '/api/auth/login', KITCHEN); assert.strictEqual(k.status, 200);
+    const photo = await kitchen('GET', '/api/files/' + photoName); assert.strictEqual(photo.status, 403, 'photos de santé inaccessibles à la cuisine');
+    assert.strictEqual((await admin('GET', '/api/files/' + photoName)).status, 200, 'Annick voit la photo');
     const week = (await client('GET', '/api/me/next-weeks')).data.weeks[1];
     const g = await kitchen('POST', '/api/kitchen/generate', { week_start: week }); assert.strictEqual(g.status, 200, JSON.stringify(g.data));
     const o = await kitchen('GET', `/api/kitchen/orders?from=${week}&to=${week}`);
@@ -205,13 +293,167 @@ async function test(name, fn) {
     const s = await kitchen('GET', `/api/kitchen/shopping?from=${week}&to=${week}`); assert.ok(s.data.ingredients.length > 0);
     const inc = await kitchen('PUT', '/api/kitchen/orders/' + mine.id, { status: 'incident' }); assert.strictEqual(inc.status, 400);
     const ok = await kitchen('PUT', '/api/kitchen/orders/' + mine.id, { status: 'pret' }); assert.strictEqual(ok.data.status, 'pret');
+    const road = await kitchen('POST', '/api/kitchen/orders/bulk', { status: 'en_livraison', date: week }); assert.ok(road.data.updated >= 1, 'départ en livraison groupé');
     const forbidden = await kitchen('GET', '/api/admin/clients'); assert.strictEqual(forbidden.status, 403);
+  });
+  await test('Sauter une livraison : retirée de la production, rétablie, délai respecté', async () => {
+    const next = (await client('GET', '/api/me/next-weeks')).data.weeks[2];
+    await kitchen('POST', '/api/kitchen/generate', { week_start: next });
+    let meals = await client('GET', '/api/me/meals');
+    const o = meals.data.orders.find((x) => x.can_skip);
+    assert.ok(o, 'une livraison modifiable attendue la semaine prochaine');
+    const s = await client('POST', `/api/me/meals/orders/${o.id}/skip`);
+    assert.strictEqual(s.status, 200, JSON.stringify(s.data)); assert.strictEqual(s.data.status, 'saute'); assert.ok(s.data.can_restore);
+    assert.strictEqual((await client('POST', `/api/me/meals/orders/${o.id}/skip`)).status, 400, 'déjà sautée');
+    const k = await kitchen('GET', `/api/kitchen/orders?from=${o.delivery_date}&to=${o.delivery_date}`);
+    assert.ok(!k.data.orders.some((x) => x.id === o.id), 'absente de la production');
+    assert.ok(k.data.skipped.some((x) => x.id === o.id), 'signalée à la cuisine');
+    assert.strictEqual((await kitchen('PUT', '/api/kitchen/orders/' + o.id, { status: 'pret' })).status, 404, 'la cuisine ne la prépare pas');
+    const again = await kitchen('POST', '/api/kitchen/generate', { week_start: next }); assert.strictEqual(again.status, 200);
+    meals = await client('GET', '/api/me/meals'); assert.strictEqual(meals.data.orders.find((x) => x.id === o.id).status, 'saute', 'une nouvelle génération ne la rétablit pas');
+    const back = await client('POST', `/api/me/meals/orders/${o.id}/restore`); assert.strictEqual(back.data.status, 'a_preparer');
+    assert.strictEqual((await anon('POST', `/api/me/meals/orders/${o.id}/skip`)).status, 401);
+    const late = meals.data.orders.find((x) => !x.can_skip && x.status !== 'saute');
+    if (late) assert.strictEqual((await client('POST', `/api/me/meals/orders/${late.id}/skip`)).status, 400, 'hors délai ou déjà partie');
+  });
+  await test('Journal des repas : photo ou description, conseil d’Annick, photos privées', async () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const today = (await client('GET', '/api/me/meal-logs')).data.to;
+    const plus = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    assert.strictEqual((await client('POST', '/api/me/meal-logs', { slot: 'dejeuner' })).status, 400, 'ni photo ni description');
+    assert.strictEqual((await client('POST', '/api/me/meal-logs', { slot: 'dejeuner', note: 'x', eaten_on: plus(today, 1) })).status, 400, 'jour futur');
+    assert.strictEqual((await client('POST', '/api/me/meal-logs', { slot: 'dejeuner', note: 'x', eaten_on: plus(today, -10) })).status, 400, 'trop ancien');
+    const r = await client('POST', '/api/me/meal-logs', { slot: 'dejeuner', note: 'Riz, brèdes, poulet', photo: png });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.ok(r.data.photo); assert.strictEqual(r.data.eaten_on, today);
+    await client('POST', '/api/me/meal-logs', { slot: 'diner', note: 'Soupe', eaten_on: plus(today, -1) });
+    const list = await client('GET', '/api/me/meal-logs'); assert.ok(list.data.logs.length >= 2);
+    assert.strictEqual((await client('GET', '/api/files/' + r.data.photo)).status, 200, 'le client voit sa photo');
+    assert.strictEqual((await kitchen('GET', '/api/files/' + r.data.photo)).status, 403, 'pas la cuisine');
+    let d = await admin('GET', '/api/admin/clients/' + clientId); assert.ok(d.data.journal.unseen >= 2, 'nouveaux repas signalés');
+    const a = await admin('GET', `/api/admin/clients/${clientId}/meal-logs`); assert.ok(a.data.logs.some((l) => l.id === r.data.id));
+    d = await admin('GET', '/api/admin/clients/' + clientId); assert.strictEqual(d.data.journal.unseen, 0, 'vus après consultation');
+    const c = await admin('POST', `/api/admin/meal-logs/${r.data.id}/comment`, { comment: 'Parfait, ajoutez un fruit.' }); assert.ok(c.data.commented_at);
+    assert.ok((await client('GET', '/api/me/meal-logs')).data.logs.some((l) => l.comment === 'Parfait, ajoutez un fruit.'), 'conseil visible par le client');
+    assert.strictEqual((await client('POST', `/api/admin/meal-logs/${r.data.id}/comment`, { comment: 'pirate' })).status, 403);
+    const other = agent();
+    await other('POST', '/api/auth/register', { first_name: 'Curieux', last_name: 'Test', email: `curieux${Date.now()}@velona.test`, phone: '1', password: 'motdepasse123', consent: true });
+    assert.strictEqual((await other('GET', '/api/files/' + r.data.photo)).status, 404, 'photo invisible pour un autre client');
+    assert.strictEqual((await other('DELETE', `/api/me/meal-logs/${r.data.id}`)).status, 404, 'pas de suppression chez un autre');
+    const soup = (await client('GET', '/api/me/meal-logs')).data.logs.find((l) => l.note === 'Soupe');
+    assert.strictEqual((await client('DELETE', `/api/me/meal-logs/${soup.id}`)).status, 200);
+    assert.ok(!(await client('GET', '/api/me/meal-logs')).data.logs.some((l) => l.id === soup.id));
   });
   await test('Revue de check-in envoyée en message', async () => {
     const list = await admin('GET', '/api/admin/checkins?unreviewed=1');
     const c = list.data.checkins.find((x) => x.client_id === clientId);
     const r = await admin('POST', `/api/admin/checkins/${c.id}/review`, { note: 'Très bien, continuez !' }); assert.ok(r.data.reviewed_at);
     const m = await client('GET', '/api/me/messages'); assert.ok(m.data.messages.some((x) => x.body === 'Très bien, continuez !'));
+  });
+  await test('Fiches conseils : brouillons invisibles, publication, lecture par le client', async () => {
+    const all = (await admin('GET', '/api/admin/tips')).data.tips;
+    assert.ok(all.length >= 3, 'fiches de départ présentes');
+    // Fiche de test, en brouillon : le test ne dépend pas de l'état laissé par un passage précédent
+    const draft = (await admin('POST', '/api/admin/tips', { title: 'Fiche de test', summary: 'Résumé', body: 'Premier paragraphe assez long pour la lecture.\n\nSecond paragraphe <script>alert(1)</script>', category: 'recettes' })).data;
+    assert.strictEqual(draft.published, false);
+    assert.ok(!(await client('GET', '/api/me/tips')).data.tips.some((t) => t.id === draft.id), 'brouillon invisible');
+    assert.strictEqual((await client('GET', `/api/me/tips/${draft.id}`)).status, 404, 'brouillon introuvable côté client');
+    assert.strictEqual((await client('POST', '/api/admin/tips', { title: 'x', body: 'y' })).status, 403);
+    assert.strictEqual((await admin('POST', '/api/admin/tips', { title: 'Sans texte' })).status, 400);
+    const pub = await admin('PUT', `/api/admin/tips/${draft.id}`, { ...draft, published: true });
+    assert.strictEqual(pub.status, 200, JSON.stringify(pub.data)); assert.ok(pub.data.published_at);
+    const list = (await client('GET', '/api/me/tips')).data.tips; const item = list.find((t) => t.id === draft.id);
+    assert.ok(item, 'fiche publiée visible'); assert.ok(!('body' in item), 'liste légère');
+    const one = await client('GET', `/api/me/tips/${draft.id}`); assert.strictEqual(one.data.title, 'Fiche de test'); assert.ok(one.data.body.includes('<script>'), 'texte brut conservé tel quel');
+    const again = await admin('PUT', `/api/admin/tips/${draft.id}`, { ...draft, title: 'Fiche de test (corrigée)', published: true });
+    assert.strictEqual(again.data.published_at, pub.data.published_at, 'date de première publication conservée');
+    assert.strictEqual((await admin('DELETE', `/api/admin/tips/${draft.id}`)).status, 200);
+    assert.strictEqual((await client('GET', `/api/me/tips/${draft.id}`)).status, 404, 'fiche supprimée');
+  });
+  await test('Liste d’attente : inscription, alerte quand un créneau se libère, sortie à la réservation', async () => {
+    const waiting = agent(); const booker = agent();
+    for (const [a, n] of [[waiting, 'attente'], [booker, 'reserve']]) {
+      await a('POST', '/api/auth/register', { first_name: n, last_name: 'Test', email: `${n}${Date.now()}@velona.test`, phone: '1', password: 'motdepasse123', consent: true });
+    }
+    const j = await waiting('POST', '/api/me/waitlist', { kind: 'suivi', note: 'plutôt le matin' }); assert.strictEqual(j.status, 200, JSON.stringify(j.data));
+    assert.strictEqual((await waiting('GET', '/api/me/waitlist')).data.entry.note, 'plutôt le matin');
+    const wl = (await admin('GET', '/api/admin/waitlist')).data.waitlist; const me = wl.find((w) => w.first_name === 'attente'); assert.ok(me, 'visible dans le cockpit');
+    assert.strictEqual(me.notified_at, null);
+    // Un autre client réserve puis annule : le créneau libéré déclenche l'alerte
+    const slot = (await booker('GET', '/api/me/appointments')).data.slots.slice(-1)[0];
+    const b = await booker('POST', '/api/me/appointments', { starts_at: slot.starts_at, format: 'cabinet' }); assert.strictEqual(b.status, 200, JSON.stringify(b.data));
+    assert.strictEqual((await booker('POST', `/api/me/appointments/${b.data.id}/cancel`)).status, 200);
+    let notified = null;
+    for (let i = 0; i < 20 && !notified; i++) {
+      notified = ((await admin('GET', '/api/admin/waitlist')).data.waitlist.find((w) => w.client_id === me.client_id) || {}).notified_at;
+      if (!notified) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(notified, 'client en attente prévenu');
+    const e = (await admin('GET', '/api/admin/emails')).data.emails; assert.ok(e.some((x) => x.subject === 'Un créneau de rendez-vous est disponible'), 'e-mail envoyé');
+    // Il réserve : il quitte la liste
+    const r = await waiting('POST', '/api/me/appointments', { starts_at: slot.starts_at, format: 'cabinet', kind: 'suivi' }); assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+    assert.strictEqual((await waiting('GET', '/api/me/waitlist')).data.entry, null, 'retiré de la liste après réservation');
+    await waiting('POST', `/api/me/appointments/${r.data.id}/cancel`);
+  });
+  await test('Noter un plat : seulement après livraison, moyenne visible dans le cockpit', async () => {
+    const meals = (await client('GET', '/api/me/meals')).data.orders;
+    const onRoad = meals.find((o) => o.status === 'en_livraison');
+    assert.ok(onRoad, 'livraison en route (test cuisine)');
+    const mealId = onRoad.items.find((i) => i.meal_id).meal_id;
+    assert.strictEqual((await client('POST', `/api/me/meals/orders/${onRoad.id}/ratings`, { ratings: [{ meal_id: mealId, rating: 5 }] })).status, 400, 'pas avant la livraison');
+    await kitchen('PUT', '/api/kitchen/orders/' + onRoad.id, { status: 'livre' });
+    const o = (await client('GET', '/api/me/meals')).data.orders.find((x) => x.id === onRoad.id); assert.ok(o.can_rate);
+    const before = (await admin('GET', '/api/admin/meals')).data.meals.find((x) => x.id === mealId).ratings;
+    assert.strictEqual((await client('POST', `/api/me/meals/orders/${o.id}/ratings`, { ratings: [{ meal_id: mealId, rating: 6 }] })).status, 400, 'note sur 5');
+    assert.strictEqual((await client('POST', `/api/me/meals/orders/${o.id}/ratings`, { ratings: [{ meal_id: 999999, rating: 4 }] })).status, 400, 'plat hors livraison');
+    const ok = await client('POST', `/api/me/meals/orders/${o.id}/ratings`, { ratings: [{ meal_id: mealId, rating: 4, comment: 'Très bon, un peu salé' }] });
+    assert.strictEqual(ok.status, 200, JSON.stringify(ok.data)); assert.strictEqual(ok.data.ratings[0].rating, 4);
+    await client('POST', `/api/me/meals/orders/${o.id}/ratings`, { ratings: [{ meal_id: mealId, rating: 5 }] }); // modification, pas de doublon
+    const m = (await admin('GET', '/api/admin/meals')).data.meals.find((x) => x.id === mealId);
+    assert.strictEqual(m.ratings, before + 1, 'un seul avis de plus malgré la modification'); assert.ok(m.avg_rating >= 1 && m.avg_rating <= 5);
+    const rev = await admin('GET', `/api/admin/meals/${mealId}/ratings`);
+    assert.strictEqual(rev.data.ratings[0].rating, 5, 'avis le plus récent en tête, note modifiée'); assert.strictEqual(rev.data.ratings[0].first_name, 'Test');
+    assert.strictEqual((await anon('POST', `/api/me/meals/orders/${o.id}/ratings`, { ratings: [] })).status, 401);
+  });
+  await test('Mots de passe trop simples refusés', async () => {
+    // Même règle à l'inscription, au changement et à la réinitialisation. On la vérifie par le changement de mot de passe
+    // (sans limite d'essais) pour ne pas consommer la limite d'inscriptions par adresse utilisée par les autres tests.
+    const change = (next) => client('POST', '/api/auth/password', { current: 'nouveau-mdp-456', next });
+    for (const weak of ['12345678', 'password123', 'aaaaaaaaaa', 'motdepasse', 'abcdefghij', 'court1']) {
+      const r = await change(weak);
+      assert.strictEqual(r.status, 400, `« ${weak} » refusé`);
+    }
+    const local = email.split('@')[0];
+    assert.strictEqual((await change(local + '!9')).status, 400, 'reprend l’e-mail');
+    assert.strictEqual((await anon('POST', '/api/auth/reset', { token: 'peu-importe', password: 'password123' })).status, 400, 'réinitialisation : même règle');
+  });
+  await test('Paramètres : valeurs aberrantes refusées', async () => {
+    for (const bad of [{ agenda: { slot_minutes: -5 } }, { agenda: { days_ahead: 5000 } }, { prices: { bilan: -1 } }, { delivery: { days: ['lundi', 'funday'] } }, { cabinet: { email: 'pas-un-email' } }]) {
+      assert.strictEqual((await admin('PUT', '/api/admin/settings', bad)).status, 400, JSON.stringify(bad));
+    }
+    const ok = await admin('PUT', '/api/admin/settings', { agenda: { slot_minutes: 60 } }); assert.strictEqual(ok.status, 200);
+    assert.ok((await anon('GET', '/api/public/slots')).data.slots.length > 0, 'créneaux toujours calculés');
+  });
+  await test('Agenda : un rendez-vous ne peut pas en chevaucher un autre', async () => {
+    const date = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10);
+    const a = await admin('POST', '/api/admin/appointments', { client_id: clientId, date, time: '06:00', format: 'cabinet', kind: 'suivi' });
+    assert.strictEqual(a.status, 200, JSON.stringify(a.data));
+    const over = await admin('POST', '/api/admin/appointments', { client_id: clientId, date, time: '06:30', format: 'cabinet', kind: 'suivi' });
+    assert.strictEqual(over.status, 409, 'chevauchement refusé à la création');
+    const b = await admin('POST', '/api/admin/appointments', { client_id: clientId, date, time: '08:00', format: 'cabinet', kind: 'suivi' });
+    assert.strictEqual(b.status, 200);
+    assert.strictEqual((await admin('PUT', `/api/admin/appointments/${b.data.id}/reschedule`, { date, time: '06:45' })).status, 409, 'chevauchement refusé au déplacement');
+    assert.strictEqual((await admin('PUT', `/api/admin/appointments/${b.data.id}/reschedule`, { date, time: '07:00' })).status, 200, 'juste après : accepté');
+    for (const id of [a.data.id, b.data.id]) await admin('PUT', `/api/admin/appointments/${id}`, { status: 'annule' });
+  });
+  await test('Adresse de livraison changée par Annick : ancien point GPS effacé', async () => {
+    const before = (await client('GET', '/api/me/meals')).data.subscription;
+    assert.ok(before.delivery_lat !== null, 'point GPS présent au départ');
+    const same = await admin('PUT', `/api/admin/clients/${clientId}/subscription`, { ...before, instructions: 'Portail vert' });
+    assert.strictEqual(same.data.delivery_lat, before.delivery_lat, 'même adresse : point GPS conservé');
+    const moved = await admin('PUT', `/api/admin/clients/${clientId}/subscription`, { ...before, address: 'Lot nouveau 12' });
+    assert.strictEqual(moved.data.delivery_lat, null); assert.strictEqual(moved.data.delivery_lng, null);
+    const restore = await client('PUT', '/api/me/meals', { formula: before.formula, delivery_days: before.delivery_days, address: before.address, quartier: before.quartier, delivery_lat: before.delivery_lat, delivery_lng: before.delivery_lng, status: before.status === 'pause' ? 'pause' : 'actif' });
+    assert.strictEqual(restore.status, 200, JSON.stringify(restore.data));
   });
   await test('Paramètres (prix)', async () => {
     const r = await admin('PUT', '/api/admin/settings', { prices: { bilan: 50000 }, hack: { x: 1 } });
@@ -262,13 +504,8 @@ async function test(name, fn) {
     const headers = { cookie: client.cookie() };
     assert.strictEqual((await fetch(`${BASE}/api/me/menu/pdf?week=2020-01-06`, { headers })).status, 404, 'semaine sans menu');
     assert.strictEqual((await fetch(`${BASE}/api/me/invoices/999999999/pdf`, { headers })).status, 404, 'facture d’un autre ou inexistante');
-    // Menu déposé directement en base pour le client de test (la composition passe d'habitude par le cockpit)
-    const { db, mondayOf, todayLocal } = require('../src/lib/core');
-    const meal = await db.one('SELECT id FROM meals ORDER BY id LIMIT 1');
-    if (!meal) return;
-    const week = mondayOf(todayLocal());
-    await db.query(`INSERT INTO menu_plans (client_id, week_start, items, note) VALUES ($1, $2, $3, 'Bonne semaine !')
-      ON CONFLICT (client_id, week_start) DO UPDATE SET items = EXCLUDED.items`, [clientId, week, JSON.stringify([{ day: 0, slot: 'dejeuner', meal_id: meal.id }])]);
+    // Menu de la semaine composé par Annick dans le test « Menu de la semaine (cockpit → client) »
+    const week = (await client('GET', '/api/me/next-weeks')).data.weeks[1];
     const r = await fetch(`${BASE}/api/me/menu/pdf?week=${week}`, { headers });
     assert.strictEqual(r.status, 200); assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
     assert.match(r.headers.get('content-disposition'), /attachment; filename="menus-velona-\d{4}-\d{2}-\d{2}\.pdf"/);
@@ -278,6 +515,17 @@ async function test(name, fn) {
     await other('POST', '/api/auth/register', { first_name: 'Autre', last_name: 'Client', email: `autre${Date.now()}@velona.test`, phone: '1', password: 'motdepasse123', consent: true });
     const otherMenu = await fetch(`${BASE}/api/me/menu/pdf?week=${week}`, { headers: { cookie: other.cookie() } });
     assert.strictEqual(otherMenu.status, 404, 'un autre client ne reçoit pas ce menu');
+  });
+  await test('Mes données : export complet, sans les notes internes d’Annick', async () => {
+    await admin('PUT', '/api/admin/consultations/' + (await admin('GET', '/api/admin/clients/' + clientId)).data.consultations[0].id, { internal_notes: 'Note privée de travail' });
+    const anonR = await fetch(BASE + '/api/me/export'); assert.strictEqual(anonR.status, 401);
+    const r = await fetch(BASE + '/api/me/export', { headers: { cookie: client.cookie() } });
+    assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-disposition'), /attachment; filename="velona-mes-donnees-\d{4}-\d{2}-\d{2}\.json"/);
+    const text = await r.text(); const data = JSON.parse(text);
+    assert.strictEqual(data.compte.id, clientId); assert.ok(data.check_ins.length >= 1); assert.ok(data.consultations.length >= 1);
+    assert.ok(data.messages.length >= 1); assert.ok(data.factures.length >= 1); assert.strictEqual(data.fiche_de_renseignements.allergies, 'Arachides');
+    assert.ok(data.journal_des_repas.some((l) => l.comment === 'Parfait, ajoutez un fruit.'), 'journal des repas inclus');
+    assert.ok(!text.includes('Note privée de travail') && !text.includes('password'), 'ni notes internes ni mot de passe');
   });
   await test('Notifications push : configuration publique, abonnement réservé aux comptes', async () => {
     const c = await anon('GET', '/api/push/config'); assert.strictEqual(c.status, 200);
@@ -305,7 +553,10 @@ async function test(name, fn) {
     assert.strictEqual(r.status, 400);
   });
   await test('Mot de passe oublié : réinitialisation complète, lien à usage unique', async () => {
-    // Le jeton n'existe que dans l'e-mail : on en dépose un directement en base (même serveur de test)
+    // Le jeton n'existe que dans l'e-mail : on en dépose un directement dans la base de TEST
+    // (celle du serveur lancé par test/run-local.js). Jamais dans la base de travail.
+    if (!TEST_DATABASE_URL) throw new Skip('TEST_DATABASE_URL non défini (lancer « npm test »)');
+    process.env.DATABASE_URL = TEST_DATABASE_URL; // avant le premier require : core.js ne l'écrase pas
     const { db, sha256 } = require('../src/lib/core');
     const token = 'jeton-test-' + Date.now();
     await db.query(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '30 minutes')`, [sha256(token), clientId]);
@@ -330,12 +581,62 @@ async function test(name, fn) {
   await test('Injection SQL dans la recherche sans effet', async () => {
     const r = await admin('GET', "/api/admin/clients?q=" + encodeURIComponent("' OR 1=1 --")); assert.strictEqual(r.status, 200); assert.strictEqual(r.data.clients.length, 0);
   });
+  await test('Coordonnées publiques : une seule source (Paramètres), aucune adresse personnelle par défaut', async () => {
+    const before = (await anon('GET', '/api/public/settings')).data.cabinet;
+    const r = await admin('PUT', '/api/admin/settings', { cabinet: { email: 'contact-test@velona.test', whatsapp: '+261 34 00 000 00' } }); assert.strictEqual(r.status, 200);
+    const p = (await anon('GET', '/api/public/settings')).data.cabinet;
+    assert.strictEqual(p.email, 'contact-test@velona.test'); assert.strictEqual(p.whatsapp, '+261 34 00 000 00');
+    await admin('PUT', '/api/admin/settings', { cabinet: { email: before.email || '', whatsapp: before.whatsapp || '' } });
+    // Lecture du fichier (et non require) : charger src/lib ouvrirait une connexion à la base de DATABASE_URL
+    const domainSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'lib', 'domain.js'), 'utf8');
+    assert.ok(!/@gmail\./i.test(domainSrc), 'pas d’e-mail personnel dans le code');
+  });
+  await test('Suppression du compte : confirmée, factures en attente d’abord, données effacées, factures gardées', async () => {
+    const gone = agent(); const goneEmail = `supprime${Date.now()}@velona.test`;
+    const reg = await gone('POST', '/api/auth/register', { first_name: 'Àsupprimer', last_name: 'Test', email: goneEmail, phone: '034', password: 'motdepasse123', consent: true });
+    const goneId = reg.data.user.id;
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const ck = await gone('POST', '/api/me/checkins', { weight: 80, photo: png });
+    const meal = await gone('POST', '/api/me/meal-logs', { slot: 'dejeuner', photo: png });
+    await gone('POST', '/api/me/messages', { body: 'Bonjour' });
+    const inv = await admin('POST', '/api/admin/invoices', { client_id: goneId, items: [{ label: 'Bilan', amount_mga: 50000 }] });
+    const wrong = await gone('POST', '/api/me/delete', { password: 'mauvais', confirm: 'SUPPRIMER' }); assert.strictEqual(wrong.status, 400, 'mauvais mot de passe');
+    const noConfirm = await gone('POST', '/api/me/delete', { password: 'motdepasse123' }); assert.strictEqual(noConfirm.status, 400, 'confirmation obligatoire');
+    const unpaid = await gone('POST', '/api/me/delete', { password: 'motdepasse123', confirm: 'SUPPRIMER' }); assert.strictEqual(unpaid.status, 400, 'facture en attente');
+    await admin('POST', `/api/admin/invoices/${inv.data.id}/confirm`, { method: 'especes' });
+    const ok = await gone('POST', '/api/me/delete', { password: 'motdepasse123', confirm: 'SUPPRIMER' }); assert.strictEqual(ok.status, 200, JSON.stringify(ok.data));
+    assert.strictEqual((await gone('GET', '/api/auth/me')).data.user, null, 'déconnecté');
+    assert.strictEqual((await anon('POST', '/api/auth/login', { email: goneEmail, password: 'motdepasse123' })).status, 401, 'connexion impossible');
+    const d = await admin('GET', '/api/admin/clients/' + goneId);
+    assert.strictEqual(d.data.user.active, false); assert.ok(!d.data.user.email.includes(goneEmail.split('@')[0]), 'e-mail effacé');
+    assert.strictEqual(d.data.user.phone, null); assert.strictEqual(d.data.checkins.length, 0); assert.strictEqual(d.data.profile, null);
+    assert.strictEqual(d.data.invoices.length, 1, 'facture conservée'); assert.strictEqual(d.data.user.last_name, 'Test', 'nom gardé pour la facture');
+    let photoStatus;
+    for (let i = 0; i < 10 && photoStatus !== 404; i++) {
+      photoStatus = (await admin('GET', '/api/files/' + ck.data.photo)).status;
+      if (photoStatus !== 404) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.strictEqual(photoStatus, 404, 'photo effacée du disque');
+    assert.strictEqual((await admin('GET', '/api/files/' + meal.data.photo)).status, 404, 'photo du journal effacée');
+    assert.strictEqual((await admin('GET', `/api/admin/clients/${goneId}/meal-logs`)).data.logs.length, 0, 'journal effacé');
+    assert.strictEqual((await admin('GET', `/api/admin/clients/${goneId}/messages`)).data.messages.length, 0, 'messages effacés');
+  });
   await test('Déconnexion', async () => {
     await admin('POST', '/api/auth/logout'); const r = await admin('GET', '/api/admin/dashboard'); assert.strictEqual(r.status, 401);
   });
+  await test('Limite de tentatives : changer X-Forwarded-For ne la contourne pas', async () => {
+    let last;
+    for (let i = 0; i < 25 && (!last || last.status !== 429); i++) {
+      const r = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Velona': '1', 'X-Forwarded-For': `10.1.2.${i}` },
+        body: JSON.stringify({ email: `inconnu${i}@velona.test`, password: 'faux-mot-de-passe' }) });
+      last = r;
+    }
+    assert.strictEqual(last.status, 429, 'bloqué malgré une adresse différente à chaque essai');
+  });
 
   for (const r of results) console.log(r[0].padEnd(6), r[1], r[2] ? '→ ' + r[2] : '');
-  const failed = results.filter((r) => r[0] !== 'OK').length;
-  console.log(`\n${results.length - failed}/${results.length} tests réussis`);
+  const failed = results.filter((r) => r[0] === 'ÉCHEC').length;
+  const skipped = results.filter((r) => r[0] === 'IGNORÉ').length;
+  console.log(`\n${results.length - failed - skipped}/${results.length} tests réussis${skipped ? ` (${skipped} ignoré${skipped > 1 ? 's' : ''})` : ''}`);
   process.exit(failed ? 1 : 0);
 })();

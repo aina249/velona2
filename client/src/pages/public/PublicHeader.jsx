@@ -3,7 +3,7 @@ import { Link } from "../../lib/router";
 import { ButtonLink } from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { useAuth, homeFor } from "../../lib/auth";
-import { whatsappLink } from "../../lib/publicContact";
+import { whatsappLink, usePublicContact } from "../../lib/publicContact";
 import { PublicRevealObserver } from "./Reveal";
 import "./PublicHeader.css";
 
@@ -39,6 +39,7 @@ export default function PublicHeader({
   ctaTo = "/test",
 }) {
   const { user } = useAuth();
+  usePublicContact(); // réaffiche les liens WhatsApp quand les coordonnées arrivent
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuId = useId();
   const menuButtonRef = useRef(null);

@@ -1,0 +1,126 @@
+'use strict';
+// Fonctionnalités d'accompagnement : fiches conseils, liste d'attente des rendez-vous, notes des plats livrés.
+const { db, v, todayLocal, addDays } = require('../lib/core');
+const { HttpError } = require('../lib/http');
+const { requireAuth } = require('../lib/auth');
+const { pushRole } = require('../lib/push');
+const { notifyWaitlist } = require('../lib/waitlist');
+
+const client = requireAuth('client');
+const admin = requireAuth('admin');
+
+const CATEGORIES = ['alimentation', 'hydratation', 'habitudes', 'recettes', 'sante'];
+const RATE_DAYS = 14; // une livraison se note pendant 14 jours
+
+function cleanTip(b) {
+  return {
+    title: v.str(b.title, 'titre', { required: true, max: 150 }),
+    summary: v.str(b.summary, 'résumé', { max: 300 }),
+    body: v.str(b.body, 'texte', { required: true, max: 20000 }),
+    category: v.oneOf(b.category, 'catégorie', CATEGORIES) || 'alimentation',
+    published: v.bool(b.published),
+  };
+}
+
+module.exports = (r) => {
+  // ---------- Fiches conseils ----------
+  r.get('/api/me/tips', client, async () => ({
+    tips: await db.many(`SELECT id, title, summary, category, published_at FROM tips WHERE published ORDER BY published_at DESC, id DESC`),
+  }));
+  r.get('/api/me/tips/:id', client, async (req) => {
+    const t = await db.one('SELECT id, title, summary, body, category, published_at FROM tips WHERE id = $1 AND published', [v.id(req.params.id)]);
+    if (!t) throw new HttpError(404, 'Fiche introuvable');
+    return t;
+  });
+
+  r.get('/api/admin/tips', admin, async () => ({ tips: await db.many('SELECT * FROM tips ORDER BY published DESC, coalesce(published_at, updated_at) DESC') }));
+  r.post('/api/admin/tips', admin, async (req) => {
+    const t = cleanTip(req.body);
+    const row = await db.one(`INSERT INTO tips (title, summary, body, category, published, published_at)
+      VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 THEN now() END) RETURNING *`, [t.title, t.summary, t.body, t.category, t.published]);
+    if (row.published) announce(row);
+    return row;
+  });
+  r.put('/api/admin/tips/:id', admin, async (req) => {
+    const t = cleanTip(req.body);
+    const before = await db.one('SELECT published_at FROM tips WHERE id = $1', [v.id(req.params.id)]);
+    if (!before) throw new HttpError(404, 'Fiche introuvable');
+    // La date de publication reste celle de la première publication (pas de nouvelle annonce à chaque correction)
+    const row = await db.one(`UPDATE tips SET title = $1, summary = $2, body = $3, category = $4, published = $5,
+        published_at = CASE WHEN $5 THEN coalesce(published_at, now()) ELSE published_at END, updated_at = now()
+      WHERE id = $6 RETURNING *`, [t.title, t.summary, t.body, t.category, t.published, v.id(req.params.id)]);
+    if (row.published && !before.published_at) announce(row);
+    return row;
+  });
+  r.delete('/api/admin/tips/:id', admin, async (req) => {
+    const row = await db.one('DELETE FROM tips WHERE id = $1 RETURNING id', [v.id(req.params.id)]);
+    if (!row) throw new HttpError(404, 'Fiche introuvable');
+    return { ok: true };
+  });
+
+  // ---------- Liste d'attente ----------
+  r.get('/api/me/waitlist', client, async (req) => ({
+    entry: await db.one('SELECT kind, format, note, created_at, notified_at FROM waitlist WHERE client_id = $1', [req.user.id]),
+  }));
+  r.post('/api/me/waitlist', client, async (req) => {
+    const b = req.body;
+    const row = await db.one(`INSERT INTO waitlist (client_id, kind, format, note) VALUES ($1, $2, $3, $4)
+      ON CONFLICT (client_id) DO UPDATE SET kind = EXCLUDED.kind, format = EXCLUDED.format, note = EXCLUDED.note
+      RETURNING kind, format, note, created_at, notified_at`,
+    [req.user.id, v.oneOf(b.kind, 'type', ['bilan', 'suivi']) || 'suivi', v.oneOf(b.format, 'format', ['cabinet', 'visio']), v.str(b.note, 'disponibilités', { max: 300 })]);
+    pushRole('admin', { title: 'Liste d\'attente', body: `${req.user.first_name} ${req.user.last_name} attend un créneau`, url: '/cockpit/agenda', tag: `attente-${req.user.id}` });
+    return { entry: row };
+  });
+  r.delete('/api/me/waitlist', client, async (req) => {
+    await db.query('DELETE FROM waitlist WHERE client_id = $1', [req.user.id]);
+    return { entry: null };
+  });
+
+  r.get('/api/admin/waitlist', admin, async () => ({
+    waitlist: await db.many(`SELECT w.*, u.first_name, u.last_name, u.phone, u.email FROM waitlist w JOIN users u ON u.id = w.client_id
+      WHERE u.active ORDER BY w.created_at`),
+  }));
+  r.delete('/api/admin/waitlist/:clientId', admin, async (req) => {
+    await db.query('DELETE FROM waitlist WHERE client_id = $1', [v.id(req.params.clientId, 'client')]);
+    return { ok: true };
+  });
+  // Annick prévient elle-même la liste (ex. après avoir ajouté des horaires)
+  r.post('/api/admin/waitlist/notify', admin, async () => ({ notified: await notifyWaitlist() }));
+
+  // ---------- Notes des plats livrés ----------
+  r.post('/api/me/meals/orders/:id/ratings', client, async (req) => {
+    const o = await db.one('SELECT id, status, delivery_date, items FROM meal_orders WHERE id = $1 AND client_id = $2', [v.id(req.params.id), req.user.id]);
+    if (!o) throw new HttpError(404, 'Livraison introuvable');
+    if (o.status !== 'livre') throw new HttpError(400, 'Vous pourrez noter les plats une fois la livraison reçue');
+    if (o.delivery_date < addDays(todayLocal(), -RATE_DAYS)) throw new HttpError(400, `Les plats se notent dans les ${RATE_DAYS} jours suivant la livraison`);
+    const delivered = new Set(o.items.map((i) => i.meal_id).filter(Boolean));
+    const list = req.body.ratings;
+    if (!Array.isArray(list) || !list.length || list.length > 30) throw new HttpError(400, 'Notez au moins un plat');
+    const ratings = list.map((x, k) => {
+      const mealId = v.id(x && x.meal_id, `plat ${k + 1}`);
+      if (!delivered.has(mealId)) throw new HttpError(400, 'Ce plat ne faisait pas partie de la livraison');
+      return { mealId, rating: v.int(x.rating, `note ${k + 1}`, { required: true, min: 1, max: 5 }), comment: v.str(x.comment, `avis ${k + 1}`, { max: 500 }) };
+    });
+    await db.tx(async (t) => {
+      for (const x of ratings) {
+        await t.query(`INSERT INTO meal_ratings (client_id, order_id, meal_id, rating, comment) VALUES ($1, $2, $3, $4, $5)
+          ON CONFLICT (order_id, meal_id) DO UPDATE SET rating = EXCLUDED.rating, comment = EXCLUDED.comment, created_at = now()`,
+        [req.user.id, o.id, x.mealId, x.rating, x.comment]);
+      }
+    });
+    return { ratings: await db.many('SELECT meal_id, rating, comment FROM meal_ratings WHERE order_id = $1', [o.id]) };
+  });
+
+  // Avis détaillés sur un plat (cockpit)
+  r.get('/api/admin/meals/:id/ratings', admin, async (req) => ({
+    ratings: await db.many(`SELECT r.rating, r.comment, r.created_at, u.first_name, u.last_name FROM meal_ratings r JOIN users u ON u.id = r.client_id
+      WHERE r.meal_id = $1 ORDER BY r.created_at DESC LIMIT 50`, [v.id(req.params.id)]),
+  }));
+};
+
+// Nouvelle fiche publiée : notification neutre à tous les clients actifs
+function announce(tip) {
+  pushRole('client', { title: 'Nouvelle fiche conseil', body: tip.title, url: `/app/conseils/${tip.id}`, tag: `conseil-${tip.id}` });
+}
+
+module.exports.RATE_DAYS = RATE_DAYS;

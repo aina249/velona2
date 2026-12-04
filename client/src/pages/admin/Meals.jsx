@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { post, put } from '../../lib/api';
-import { useLoad, SLOTS, slotLabel } from '../../lib/util';
+import { useLoad, SLOTS, slotLabel, fmtDate } from '../../lib/util';
 import { Async, Badge, Button, Empty, Field, Input, Modal, PageHeader, Pills, Select, Tabs, Textarea, useSubmit, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 
@@ -32,6 +32,7 @@ export default function Meals() {
                       <strong>{m.name}</strong>
                       {m.description ? <span className="muted small">{m.description}</span> : null}
                       <span className="muted small">{m.ingredients.length} ingrédient{m.ingredients.length > 1 ? 's' : ''}{!m.active ? ' · archivé' : ''}</span>
+                      {m.ratings ? <span className="meal-rating" aria-label={`Note moyenne ${String(m.avg_rating).replace('.', ',')} sur 5, ${m.ratings} avis`}>★ {String(m.avg_rating).replace('.', ',')} <span className="muted small">({m.ratings} avis)</span></span> : null}
                       {m.tags.length ? <span className="tags">{m.tags.map((t) => <span key={t} className="tag">{t}</span>)}</span> : null}
                     </button>
                   ))}
@@ -84,7 +85,33 @@ function MealModal({ meal, onClose, onDone }) {
           <Button variant="ghost" size="sm" icon="plus" className="self-start" onClick={() => setM({ ...m, ingredients: [...m.ingredients, { name: '', qty: '', unit: 'g' }] })}>Ajouter un ingrédient</Button>
         </div>
         {!m.active ? <Badge>Plat archivé : il n'apparaît plus dans les menus</Badge> : null}
+        {m.id && m.ratings ? <MealReviews mealId={m.id} /> : null}
       </div>
     </Modal>
+  );
+}
+
+// Avis des clients sur un plat (notes laissées après livraison)
+function MealReviews({ mealId }) {
+  const state = useLoad(`/admin/meals/${mealId}/ratings`);
+  return (
+    <div className="field">
+      <span className="label">Avis des clients</span>
+      <Async state={state}>
+        {({ ratings }) => (
+          <ul className="list meal-reviews">
+            {ratings.map((r, i) => (
+              <li key={i} className="list-row">
+                <span className="meal-rating">{'★'.repeat(r.rating)}<span className="muted">{'★'.repeat(5 - r.rating)}</span></span>
+                <div className="grow">
+                  {r.comment ? <p>« {r.comment} »</p> : null}
+                  <p className="muted small">{r.first_name} {r.last_name} · {fmtDate(r.created_at)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Async>
+    </div>
   );
 }

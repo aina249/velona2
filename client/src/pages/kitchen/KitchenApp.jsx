@@ -61,8 +61,9 @@ function Production({ date }) {
         {missing.data && missing.data.clients.length ? <Notice icon="alert" tone="warn"><strong>Menus manquants cette semaine :</strong> {missing.data.clients.map((c) => `${c.first_name} ${c.last_name}`).join(', ')}. Leurs repas apparaîtront « à définir ».</Notice> : null}
       </Card>
       <Async state={state}>
-        {({ orders, production }) => (orders.length ? (
+        {({ orders, production, skipped = [] }) => (orders.length ? (
           <>
+            {skipped.length ? <Notice icon="info" tone="info"><strong>Livraison{skipped.length > 1 ? 's' : ''} sautée{skipped.length > 1 ? 's' : ''} par le client :</strong> {skipped.map((s) => `${s.first_name} ${s.last_name}${s.quartier ? ` (${s.quartier})` : ''}`).join(', ')}. Rien à préparer ni à livrer.</Notice> : null}
             <Card title="À préparer" action={<Badge tone="info">{production.reduce((s, p) => s + p.portions, 0)} portions</Badge>}>
               <div className="prod-grid">
                 {production.map((p) => (

@@ -71,7 +71,7 @@ export const FORMULA_DESC = {
 export const METRICS = { weight: { label: 'Poids', unit: 'kg' }, waist: { label: 'Tour de taille', unit: 'cm' }, glucose: { label: 'Glycémie', unit: 'g/L' } };
 export const PAY_METHODS = { mvola: 'MVola', orange_money: 'Orange Money', airtel_money: 'Airtel Money', especes: 'Espèces', virement: 'Virement' };
 export const INVOICE_STATUS = { en_attente: ['À régler', 'warn'], declaree: ['Paiement déclaré', 'info'], payee: ['Payée', 'ok'], annulee: ['Annulée', 'muted'] };
-export const ORDER_STATUS = { a_preparer: ['À préparer', 'warn'], pret: ['Prêt', 'info'], en_livraison: ['En livraison', 'info'], livre: ['Livré', 'ok'], incident: ['Incident', 'danger'] };
+export const ORDER_STATUS = { a_preparer: ['À préparer', 'warn'], pret: ['Prêt', 'info'], en_livraison: ['En livraison', 'info'], livre: ['Livré', 'ok'], incident: ['Incident', 'danger'], saute: ['Sautée', 'muted'] };
 export const APPT_STATUS = { confirme: ['Confirmé', 'info'], termine: ['Terminé', 'ok'], annule: ['Annulé', 'muted'], absent: ['Absent', 'danger'] };
 export const CONDITIONS = [
   ['diabete', 'Diabète'], ['hypertension', 'Hypertension'], ['surpoids', 'Surpoids / obésité'], ['digestif', 'Problèmes digestifs'],

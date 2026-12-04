@@ -6,7 +6,7 @@ import { Async, Card, Stat, Empty, Badge, StatusBadge, ButtonLink } from '../../
 import { BarChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
 
-const ALERT_ICON = { silence: 'clock', poids: 'chart', glycemie: 'drop', paiement: 'invoice', fin_programme: 'star' };
+const ALERT_ICON = { silence: 'clock', poids: 'chart', glycemie: 'drop', paiement: 'invoice', fin_programme: 'star', repas: 'truck' };
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 export default function Dashboard() {

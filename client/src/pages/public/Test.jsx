@@ -61,7 +61,7 @@ export default function Test() {
   };
   const sendContact = async (e) => {
     e.preventDefault();
-    try { await post(`/public/vitality/${result.id}/contact`, contact); setContact({ ...contact, sent: true }); }
+    try { await post(`/public/vitality/${result.id}/contact`, { ...contact, token: result.token }); setContact({ ...contact, sent: true }); }
     catch (err) { setError(err); }
   };
 
@@ -134,7 +134,7 @@ export default function Test() {
                     <ButtonLink to="/app/rdv" icon="calendar">Réserver mon bilan</ButtonLink>
                   ) : (
                     <>
-                      <ButtonLink to={`/inscription?test=${result.id}`} icon="calendar">Créer mon compte et réserver mon bilan</ButtonLink>
+                      <ButtonLink to={`/inscription?test=${result.id}&t=${encodeURIComponent(result.token)}`} icon="calendar">Créer mon compte et réserver mon bilan</ButtonLink>
                       {!contact.sent ? (
                         <form className="card stack" onSubmit={sendContact}>
                           <p><strong>Vous préférez être recontacté ?</strong></p>

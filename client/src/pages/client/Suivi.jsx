@@ -16,7 +16,7 @@ export default function Suivi() {
   const [tab, setTab] = useState('weight');
   return (
     <div className="page">
-      <PageHeader title="Mon suivi" subtitle="Vos relevés semaine après semaine" actions={<Button icon="plus" size="sm" onClick={() => navigate('/app/checkin')}>Check-in</Button>} />
+      <PageHeader title="Mon suivi" subtitle="Vos relevés semaine après semaine" actions={<div className="row-actions"><Button icon="camera" size="sm" variant="secondary" onClick={() => navigate('/app/journal')}>Journal des repas</Button><Button icon="plus" size="sm" onClick={() => navigate('/app/checkin')}>Check-in</Button></div>} />
       <Async state={state}>
         {({ checkins, program }) => {
           const ordered = checkins.slice().reverse();

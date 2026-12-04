@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { put } from '../../lib/api';
+import { post, put } from '../../lib/api';
 import { useLoad, todayStr, mondayOf, addDays, fmtShort, fmtDay, DAYS, SLOTS, FORMULA_LABELS, FORMULA_DESC, ORDER_STATUS, mga, slotLabel } from '../../lib/util';
-import { Async, Button, Card, Empty, Field, Input, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice, Badge } from '../../ui/kit';
+import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, useToast, Notice, Badge } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import { MapFrame, parseCoords, hasCoords, coordsText, directionsUrl, getPosition, geoErrorMessage, farFromTana } from '../../ui/map';
 
@@ -58,15 +58,32 @@ export default function Menus() {
   );
 }
 
+const SUBSCRIPTION_STATUS = { demande: ['En attente de validation', 'info'], actif: ['Active', 'ok'], pause: ['En pause', 'warn'], arrete: ['Arrêtée', 'muted'] };
+const SAVED_MESSAGE = {
+  demande: 'Demande envoyée à Annick',
+  actif: 'Votre formule est enregistrée',
+  pause: 'Livraisons mises en pause',
+  arrete: 'Formule arrêtée',
+};
+
 export function Repas() {
   const state = useLoad('/me/meals');
   const [f, setF] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [rating, setRating] = useState(null); // livraison en cours de notation
+  const toast = useToast();
   const { run, busy } = useSubmit(async (status) => {
     const out = await put('/me/meals', { ...f, status: status || 'actif' });
     state.setData((d) => ({ ...d, subscription: out }));
     setEditing(false);
-  }, { success: 'Votre formule est enregistrée' });
+    toast(SAVED_MESSAGE[out.status] || 'Votre formule est enregistrée');
+  });
+  // Sauter / rétablir une livraison précise
+  const skip = useSubmit(async (order, action) => {
+    const out = await post(`/me/meals/orders/${order.id}/${action}`);
+    state.setData((d) => ({ ...d, orders: d.orders.map((o) => (o.id === out.id ? { ...o, ...out } : o)) }));
+    toast(action === 'skip' ? 'Livraison sautée' : 'Livraison rétablie');
+  });
 
   useEffect(() => {
     if (state.data && !f) {
@@ -92,8 +109,11 @@ export function Repas() {
                 <Card title="Ma formule" action={<Button variant="ghost" size="sm" icon="edit" onClick={() => setEditing(true)}>Modifier</Button>}>
                   <div className="formula-current">
                     <div><p className="formula-name">{FORMULA_LABELS[s.formula]}</p><p className="muted">{FORMULA_DESC[s.formula]}</p></div>
-                    <StatusBadge map={{ actif: ['Active', 'ok'], pause: ['En pause', 'warn'], arrete: ['Arrêtée', 'muted'] }} value={s.status} />
+                    <StatusBadge map={SUBSCRIPTION_STATUS} value={s.status} />
                   </div>
+                  {s.status === 'demande' ? (
+                    <Notice icon="clock" tone="info">Annick a reçu votre demande. Elle la valide, puis vous envoie la facture : vos livraisons commencent ensuite. Vous pouvez encore modifier votre choix.</Notice>
+                  ) : null}
                   <p className="muted small"><Icon name="pin" size={14} /> {s.address}, {s.quartier} · livraison le {s.delivery_days.join(' et ')}</p>
                   {hasCoords(s) ? (
                     <div className="stack">
@@ -103,7 +123,8 @@ export function Repas() {
                   ) : <Notice icon="pin" tone="warn">Ajoutez le point GPS exact de livraison pour que le livreur vous trouve sans détour. <button type="button" className="link" onClick={() => setEditing(true)}>Ajouter</button></Notice>}
                   <div className="row-actions">
                     {s.status === 'actif' ? <Button variant="secondary" size="sm" loading={busy} onClick={() => run('pause')}>Mettre en pause</Button>
-                      : <Button size="sm" loading={busy} onClick={() => run('actif')}>Reprendre les livraisons</Button>}
+                      : s.status === 'demande' ? <Button variant="ghost" size="sm" loading={busy} onClick={() => { if (confirm('Annuler votre demande de formule repas ?')) run('arrete'); }}>Annuler ma demande</Button>
+                      : <Button size="sm" loading={busy} onClick={() => run('actif')}>{s.status === 'pause' ? 'Reprendre les livraisons' : 'Redemander cette formule'}</Button>}
                   </div>
                 </Card>
               ) : (
@@ -127,10 +148,10 @@ export function Repas() {
                       <Field label="Instructions pour le livreur (facultatif)"><Textarea placeholder="Portail vert, appeler en arrivant…" value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} /></Field>
                     </div>
                   </Card>
-                  <Notice icon="leaf">Vos menus sont préparés par Annick selon votre programme et vos allergies. La facture est établie avec votre programme.</Notice>
+                  <Notice icon="leaf">Annick valide votre formule et vous envoie la facture avant la première livraison. Vos menus sont préparés selon votre programme et vos allergies.</Notice>
                   <div className="row-actions">
                     {s ? <Button variant="ghost" onClick={() => setEditing(false)}>Annuler</Button> : null}
-                    <Button type="submit" loading={busy} icon="check">Valider ma formule</Button>
+                    <Button type="submit" loading={busy} icon="check">{s && ['actif', 'pause'].includes(s.status) && s.formula === f.formula ? 'Enregistrer' : 'Envoyer ma demande'}</Button>
                   </div>
                 </form>
               )}
@@ -140,17 +161,43 @@ export function Repas() {
                     {upcoming.map((o) => (
                       <li key={o.id} className="list-row">
                         <span className="list-icon"><Icon name="truck" size={18} /></span>
-                        <div className="grow"><strong>{fmtDay(o.delivery_date)}</strong><p className="muted small">{o.items.length} repas</p></div>
+                        <div className="grow">
+                          <strong>{fmtDay(o.delivery_date)}</strong>
+                          <p className="muted small">{o.status === 'saute' ? `${o.items.length} repas · ne sera pas livrée` : `${o.items.length} repas`}</p>
+                          {o.can_skip || o.can_restore ? <p className="muted small">Modifiable jusqu'au {fmtShort(o.skip_deadline)}</p> : null}
+                        </div>
                         <StatusBadge map={ORDER_STATUS} value={o.status} />
+                        {o.can_skip ? <Button variant="ghost" size="sm" loading={skip.busy} onClick={() => { if (confirm(`Sauter la livraison du ${fmtDay(o.delivery_date)} ? Annick et la cuisine seront prévenues.`)) skip.run(o, 'skip'); }}>Sauter</Button> : null}
+                        {o.can_restore ? <Button variant="secondary" size="sm" loading={skip.busy} onClick={() => skip.run(o, 'restore')}>Rétablir</Button> : null}
                       </li>
                     ))}
                   </ul>
+                  <p className="muted small card-foot">Absent un jour ? Sautez une livraison jusqu'à l'avant-veille, sans mettre toute la formule en pause.</p>
                 </Card>
               ) : s ? <p className="muted center">Vos prochaines livraisons apparaîtront ici dès que vos menus de la semaine sont prêts.</p> : null}
+              {d.orders.some((o) => o.can_rate) ? (
+                <Card title="Livraisons reçues" pad={false}>
+                  <ul className="list">
+                    {d.orders.filter((o) => o.can_rate).reverse().map((o) => (
+                      <li key={o.id} className="list-row">
+                        <span className="list-icon"><Icon name="star" size={18} /></span>
+                        <div className="grow">
+                          <strong>{fmtDay(o.delivery_date)}</strong>
+                          <p className="muted small">{o.ratings.length ? `${o.ratings.length} plat${o.ratings.length > 1 ? 's' : ''} noté${o.ratings.length > 1 ? 's' : ''}` : 'Comment étaient vos plats ?'}</p>
+                        </div>
+                        <Button variant={o.ratings.length ? 'ghost' : 'secondary'} size="sm" icon="star" onClick={() => setRating(o)}>{o.ratings.length ? 'Modifier' : 'Noter'}</Button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="muted small card-foot">Vos notes aident Annick et la cuisine à améliorer les plats.</p>
+                </Card>
+              ) : null}
             </div>
           );
         }}
       </Async>
+      {rating ? <RatingModal order={rating} onClose={() => setRating(null)}
+        onDone={(ratings) => { state.setData((d) => ({ ...d, orders: d.orders.map((o) => (o.id === rating.id ? { ...o, ratings } : o)) })); setRating(null); }} /> : null}
     </div>
   );
 }
@@ -195,5 +242,47 @@ function GpsField({ f, setF }) {
       {msg ? <p className="small text-danger" role="status">{msg}</p> : null}
       {has ? <MapFrame lat={f.delivery_lat} lng={f.delivery_lng} title="Aperçu du point de livraison" height={220} /> : null}
     </div>
+  );
+}
+
+// Note de 1 à 5 étoiles par plat livré, avec un avis facultatif
+function Stars({ value, onChange, label }) {
+  return (
+    <div className="stars" role="radiogroup" aria-label={label}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} sur 5`}
+          className={`star ${value >= n ? 'on' : ''}`} onClick={() => onChange(n)}>★</button>
+      ))}
+    </div>
+  );
+}
+
+function RatingModal({ order, onClose, onDone }) {
+  // Un plat peut revenir plusieurs fois dans une livraison : on le note une seule fois
+  const meals = [...new Map(order.items.filter((i) => i.meal_id).map((i) => [i.meal_id, i.name])).entries()];
+  const [notes, setNotes] = useState(() => Object.fromEntries(meals.map(([id]) => {
+    const r = order.ratings.find((x) => x.meal_id === id);
+    return [id, { rating: r ? r.rating : 0, comment: r && r.comment ? r.comment : '' }];
+  })));
+  const { run, busy } = useSubmit(async () => {
+    const ratings = Object.entries(notes).filter(([, n]) => n.rating).map(([meal_id, n]) => ({ meal_id: Number(meal_id), rating: n.rating, comment: n.comment }));
+    const out = await post(`/me/meals/orders/${order.id}/ratings`, { ratings });
+    onDone(out.ratings);
+  }, { success: 'Merci pour votre avis !' });
+  const rated = Object.values(notes).some((n) => n.rating);
+  return (
+    <Modal title={`Livraison du ${fmtDay(order.delivery_date)}`} onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button icon="check" loading={busy} disabled={!rated} onClick={() => run()}>Envoyer mes notes</Button></>}>
+      <div className="stack">
+        {meals.length ? meals.map(([id, name]) => (
+          <div key={id} className="rating-row">
+            <strong>{name}</strong>
+            <Stars label={`Note pour ${name}`} value={notes[id].rating} onChange={(n) => setNotes({ ...notes, [id]: { ...notes[id], rating: n } })} />
+            {notes[id].rating ? <Input aria-label={`Avis sur ${name} (facultatif)`} placeholder="Un mot ? (facultatif)" value={notes[id].comment}
+              onChange={(e) => setNotes({ ...notes, [id]: { ...notes[id], comment: e.target.value } })} /> : null}
+          </div>
+        )) : <p className="muted">Aucun plat à noter dans cette livraison.</p>}
+      </div>
+    </Modal>
   );
 }

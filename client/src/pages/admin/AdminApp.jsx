@@ -10,19 +10,23 @@ import { Checkins, Conversations, Leads } from './Inbox';
 import Meals from './Meals';
 import Invoices from './Invoices';
 import Settings from './Settings';
+import Tips from './Tips';
 import Visio from '../shared/Visio';
 import { useUnread } from '../../lib/unread';
+import { InnerNotFound } from '../shared/NotFound';
+
+const CockpitNotFound = () => <InnerNotFound home="/cockpit" homeLabel="Retour au tableau de bord" />;
 
 const AdminVisio = ({ params }) => <Visio id={params.id} admin />;
 
 const ROUTES = [
   ['/cockpit', Dashboard], ['/cockpit/clients', Clients], ['/cockpit/clients/:id', Dossier], ['/cockpit/agenda', Agenda], ['/cockpit/visio/:id', AdminVisio],
   ['/cockpit/checkins', Checkins], ['/cockpit/messages', Conversations], ['/cockpit/menus', Meals], ['/cockpit/factures', Invoices],
-  ['/cockpit/prospects', Leads], ['/cockpit/parametres', Settings],
+  ['/cockpit/prospects', Leads], ['/cockpit/conseils', Tips], ['/cockpit/parametres', Settings],
 ];
 const NAV = [
   ['/cockpit', 'home', 'Tableau de bord'], ['/cockpit/clients', 'users', 'Clients'], ['/cockpit/agenda', 'calendar', 'Agenda'],
-  ['/cockpit/checkins', 'check', 'Check-ins'], ['/cockpit/messages', 'message', 'Messages'], ['/cockpit/menus', 'menu', 'Repas & menus'],
+  ['/cockpit/checkins', 'check', 'Check-ins'], ['/cockpit/messages', 'message', 'Messages'], ['/cockpit/menus', 'menu', 'Repas & menus'], ['/cockpit/conseils', 'leaf', 'Fiches conseils'],
   ['/cuisine', 'truck', 'Cuisine & livraisons'], ['/cockpit/factures', 'invoice', 'Facturation'], ['/cockpit/prospects', 'star', 'Prospects'],
   ['/cockpit/parametres', 'settings', 'Paramètres'],
 ];
@@ -31,7 +35,7 @@ export default function AdminApp() {
   const { path } = useRoute();
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
-  let Page = Dashboard; let params = {};
+  let Page = CockpitNotFound; let params = {}; // adresse inconnue : page 404
   for (const [p, C] of ROUTES) { const m = matchPath(p, path); if (m) { Page = C; params = m; break; } }
   const active = (p) => (p === '/cockpit' ? path === '/cockpit' : path.startsWith(p));
   const unread = useUnread('admin');
