@@ -185,6 +185,41 @@ module.exports = (r) => {
     return { ok: true };
   });
 
+  // ---------- Programme ----------
+  // Programme en cours (ou le dernier terminé), frise et jalons, objectif, prochain rendez-vous,
+  // étape du parcours et recommandations. Aucune donnée de la fiche de consultation n'est exposée.
+  r.get('/api/me/program', client, async (req) => {
+    const id = req.user.id;
+    const today = todayLocal();
+    const [current, history, checkins, nextAppt, ach] = await Promise.all([
+      db.one(`SELECT * FROM programs WHERE client_id = $1 AND status IN ('actif', 'pause') ORDER BY (status = 'actif') DESC, start_date DESC LIMIT 1`, [id]),
+      db.many(`SELECT id, kind, start_date, end_date, goal_label, metric, start_value, target_value, status FROM programs
+        WHERE client_id = $1 AND status IN ('termine', 'annule') ORDER BY start_date DESC LIMIT 10`, [id]),
+      db.many('SELECT id, created_at, weight, waist, energy, sleep, glucose FROM checkins WHERE client_id = $1 ORDER BY created_at DESC LIMIT 12', [id]),
+      db.one(`SELECT id, starts_at, format, kind FROM appointments WHERE client_id = $1 AND status = 'confirme' AND starts_at > now() ORDER BY starts_at LIMIT 1`, [id]),
+      achievements.evaluate(id),
+    ]);
+    const stage = ach.stages.find((s) => s.state === 'now') || null;
+    if (!current) return { program: null, history, next_appointment: nextAppt, stage, stages: ach.stages };
+    const totalDays = parseInt(current.kind, 10);
+    const elapsed = Math.max(0, Math.min(totalDays, Math.round((Date.parse(today) - Date.parse(current.start_date)) / 86400000)));
+    const half = addDays(current.start_date, Math.ceil(totalDays / 2));
+    const recos = await coaching.recommendations(id, { checkins, nextAppt });
+    return {
+      program: current, history, next_appointment: nextAppt, stage, stages: ach.stages, recos,
+      progress: progress(current, checkins),
+      timeline: {
+        today, total_days: totalDays, elapsed_days: elapsed, pct: Math.round((elapsed / totalDays) * 100),
+        week: Math.min(Math.floor(elapsed / 7) + 1, Math.ceil(totalDays / 7)), weeks: Math.ceil(totalDays / 7),
+        milestones: [
+          { key: 'debut', title: 'Début du programme', date: current.start_date, done: true },
+          { key: 'mi', title: 'Mi-parcours', date: half, done: today >= half },
+          { key: 'fin', title: 'Fin du programme et plan de maintien', date: current.end_date, done: today >= current.end_date },
+        ],
+      },
+    };
+  });
+
   // ---------- Check-ins ----------
   r.get('/api/me/checkins', client, async (req) => {
     const [checkins, program] = await Promise.all([

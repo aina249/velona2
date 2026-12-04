@@ -35,7 +35,7 @@ function Ring({ pct, size = 152 }) {
 }
 
 // Objectif du programme : départ, aujourd'hui, cible, paliers de 25 %
-function GoalCard({ d }) {
+export function GoalCard({ d }) {
   const p = d.program;
   const metric = METRICS[p.metric];
   const pr = d.progress;
@@ -48,7 +48,7 @@ function GoalCard({ d }) {
     <section className="card dash-goal fade-up" aria-labelledby="goal-title">
       {pr ? <Ring pct={pct} /> : null}
       <div className="dash-goal-body">
-        <p className="eyebrow">Mon objectif · programme {p.kind} jours</p>
+        <p className="eyebrow"><Link to="/app/programme" className="link-quiet">Mon objectif · programme {p.kind} jours</Link></p>
         <h2 id="goal-title" className="dash-goal-title">{p.goal_label}</h2>
         {Number.isFinite(start) && Number.isFinite(target) ? (
           <div className="dash-goal-values">
@@ -195,7 +195,7 @@ function Kpis({ d }) {
   );
 }
 
-function Recos({ recos }) {
+export function Recos({ recos }) {
   if (!recos.length) return null;
   return (
     <section className="dash-recos-wrap" aria-labelledby="reco-title">

@@ -560,6 +560,22 @@ async function test(name, fn) {
     assert.strictEqual((await client('GET', '/api/me/calendar?month=nimporte')).data.month, now.month, 'mois invalide : mois en cours');
     assert.strictEqual((await anon('GET', '/api/me/calendar')).status, 401);
   });
+  await test('Programme : frise, jalons, objectif, prochaine étape (sans la fiche de consultation)', async () => {
+    const r = await client('GET', '/api/me/program');
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+    const d = r.data;
+    assert.strictEqual(d.program.kind, '90'); assert.strictEqual(d.program.goal_label, '-6 kg en 90 jours');
+    assert.strictEqual(d.timeline.total_days, 90); assert.strictEqual(d.timeline.weeks, 13); assert.strictEqual(d.timeline.week, 1);
+    assert.deepStrictEqual(d.timeline.milestones.map((m) => m.key), ['debut', 'mi', 'fin']);
+    assert.ok(d.timeline.milestones[0].done && !d.timeline.milestones[1].done && !d.timeline.milestones[2].done, 'jalons dans le bon état');
+    assert.ok(d.progress && typeof d.progress.pct === 'number', 'avancement vers l’objectif');
+    assert.ok(d.next_appointment && d.next_appointment.id === visioId, 'prochain rendez-vous');
+    assert.ok(Array.isArray(d.recos) && Array.isArray(d.history) && d.stages.length === 4);
+    const text = JSON.stringify(d);
+    assert.ok(!text.includes('internal_notes') && !text.includes('Note privée de travail') && !text.includes('conclusion'), 'fiche de consultation non exposée');
+    assert.strictEqual((await anon('GET', '/api/me/program')).status, 401);
+    assert.strictEqual((await admin('GET', '/api/me/program')).status, 403);
+  });
   await test('Paramètres (prix)', async () => {
     const r = await admin('PUT', '/api/admin/settings', { prices: { bilan: 50000 }, hack: { x: 1 } });
     assert.strictEqual(r.data.prices.bilan, 50000); assert.strictEqual(r.data.hack, undefined);
