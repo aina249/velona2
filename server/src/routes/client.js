@@ -216,26 +216,31 @@ module.exports = (r) => {
 
   // ---------- Programme ----------
   // Programme en cours (ou le dernier terminé), frise et jalons, objectif, prochain rendez-vous,
-  // étape du parcours et recommandations. Aucune donnée de la fiche de consultation n'est exposée.
+  // étape du parcours, recommandations et synthèse du dernier bilan.
+  // De la fiche de consultation, seuls la conclusion, le programme et les repas proposés sont montrés :
+  // les mesures, le bilan biologique, l'évaluation et les notes internes d'Annick restent privés.
   r.get('/api/me/program', client, async (req) => {
     const id = req.user.id;
     const today = todayLocal();
-    const [current, history, checkins, nextAppt, ach] = await Promise.all([
+    const [current, history, checkins, nextAppt, ach, synthesis] = await Promise.all([
       db.one(`SELECT * FROM programs WHERE client_id = $1 AND status IN ('actif', 'pause') ORDER BY (status = 'actif') DESC, start_date DESC LIMIT 1`, [id]),
       db.many(`SELECT id, kind, start_date, end_date, goal_label, metric, start_value, target_value, status FROM programs
         WHERE client_id = $1 AND status IN ('termine', 'annule') ORDER BY start_date DESC LIMIT 10`, [id]),
       db.many('SELECT id, created_at, weight, waist, energy, sleep, glucose FROM checkins WHERE client_id = $1 ORDER BY created_at DESC LIMIT 12', [id]),
       db.one(`SELECT id, starts_at, format, kind FROM appointments WHERE client_id = $1 AND status = 'confirme' AND starts_at > now() ORDER BY starts_at LIMIT 1`, [id]),
       achievements.evaluate(id),
+      db.one(`SELECT to_char(consulted_at, 'YYYY-MM-DD') AS consulted_at, conclusion, program_prescribed, meals_prescribed FROM consultations
+        WHERE client_id = $1 AND (coalesce(conclusion, '') <> '' OR coalesce(program_prescribed, '') <> '' OR coalesce(meals_prescribed, '') <> '')
+        ORDER BY consulted_at DESC, id DESC LIMIT 1`, [id]),
     ]);
     const stage = ach.stages.find((s) => s.state === 'now') || null;
-    if (!current) return { program: null, history, next_appointment: nextAppt, stage, stages: ach.stages };
+    if (!current) return { program: null, history, next_appointment: nextAppt, stage, stages: ach.stages, synthesis };
     const totalDays = parseInt(current.kind, 10);
     const elapsed = Math.max(0, Math.min(totalDays, Math.round((Date.parse(today) - Date.parse(current.start_date)) / 86400000)));
     const half = addDays(current.start_date, Math.ceil(totalDays / 2));
     const recos = await coaching.recommendations(id, { checkins, nextAppt });
     return {
-      program: current, history, next_appointment: nextAppt, stage, stages: ach.stages, recos,
+      program: current, history, next_appointment: nextAppt, stage, stages: ach.stages, recos, synthesis,
       progress: progress(current, checkins),
       timeline: {
         today, total_days: totalDays, elapsed_days: elapsed, pct: Math.round((elapsed / totalDays) * 100),

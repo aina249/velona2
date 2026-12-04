@@ -560,7 +560,7 @@ async function test(name, fn) {
     assert.strictEqual((await client('GET', '/api/me/calendar?month=nimporte')).data.month, now.month, 'mois invalide : mois en cours');
     assert.strictEqual((await anon('GET', '/api/me/calendar')).status, 401);
   });
-  await test('Programme : frise, jalons, objectif, prochaine étape (sans la fiche de consultation)', async () => {
+  await test('Programme : frise, jalons, objectif, prochaine étape et synthèse du bilan (sans les données privées)', async () => {
     const r = await client('GET', '/api/me/program');
     assert.strictEqual(r.status, 200, JSON.stringify(r.data));
     const d = r.data;
@@ -571,8 +571,10 @@ async function test(name, fn) {
     assert.ok(d.progress && typeof d.progress.pct === 'number', 'avancement vers l’objectif');
     assert.ok(d.next_appointment && d.next_appointment.id === visioId, 'prochain rendez-vous');
     assert.ok(Array.isArray(d.recos) && Array.isArray(d.history) && d.stages.length === 4);
+    assert.deepStrictEqual(Object.keys(d.synthesis).sort(), ['conclusion', 'consulted_at', 'meals_prescribed', 'program_prescribed'], 'synthèse : 3 champs et la date');
+    assert.strictEqual(d.synthesis.conclusion, 'Programme 90 jours', 'conclusion rédigée par Annick');
     const text = JSON.stringify(d);
-    assert.ok(!text.includes('internal_notes') && !text.includes('Note privée de travail') && !text.includes('conclusion'), 'fiche de consultation non exposée');
+    for (const hidden of ['internal_notes', 'assessment', 'observations', 'glucose', 'cholesterol', '12/8']) assert.ok(!text.includes(hidden), `${hidden} reste privé`);
     assert.strictEqual((await anon('GET', '/api/me/program')).status, 401);
     assert.strictEqual((await admin('GET', '/api/me/program')).status, 403);
   });

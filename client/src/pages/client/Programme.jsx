@@ -7,8 +7,9 @@ import { GoalCard, Recos } from './Home';
 import HabitsCard from './Habits';
 import { TipList } from './Conseils';
 
-// Mon programme : frise et jalons, objectif, prochaine étape, habitudes, recommandations, fiches,
-// programmes précédents. Données réelles (/me/program) ; la fiche de consultation n'est pas exposée.
+// Mon programme : frise et jalons, objectif, prochaine étape, synthèse du bilan, habitudes,
+// recommandations, fiches, programmes précédents. Données réelles (/me/program).
+// De la fiche de consultation, seuls la conclusion, le programme et les repas proposés sont reçus.
 
 const STATUS_LABEL = { actif: 'En cours', pause: 'En pause', termine: 'Terminé', annule: 'Arrêté' };
 
@@ -74,6 +75,33 @@ function NextStep({ d }) {
   );
 }
 
+// Synthèse du dernier bilan, rédigée par Annick dans la fiche de consultation
+function Synthesis({ s }) {
+  if (!s) return null;
+  const parts = [
+    ['heart', 'Ce qu’Annick a retenu', s.conclusion],
+    ['star', 'Le programme proposé', s.program_prescribed],
+    ['menu', 'Les repas proposés', s.meals_prescribed],
+  ].filter(([, , text]) => text && text.trim());
+  return (
+    <section className="card synthesis fade-up" aria-labelledby="synthesis-title">
+      <div className="dash-row-head">
+        <div><p className="eyebrow">Synthèse de votre bilan</p><h2 id="synthesis-title">Bilan du {fmtDate(s.consulted_at)}</h2></div>
+        <ButtonLink to="/app/messages" variant="ghost" size="sm" icon="message">Une question ?</ButtonLink>
+      </div>
+      <ul className="synthesis-list">
+        {parts.map(([icon, title, text]) => (
+          <li key={title}>
+            <span className="synthesis-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
+            <div className="grow"><strong>{title}</strong><p>{text}</p></div>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Rédigé par Annick lors de votre consultation. Conseils en nutrition et hygiène de vie, ne remplace pas un avis médical.</p>
+    </section>
+  );
+}
+
 function History({ history }) {
   if (!history.length) return null;
   return (
@@ -124,6 +152,7 @@ export default function Programme() {
                     : null}
                   <ButtonLink to="/app/rdv" icon="calendar" className="self-start">{d.next_appointment ? 'Préparer mes questions' : 'Réserver mon bilan'}</ButtonLink>
                 </section>
+                <Synthesis s={d.synthesis} />
                 <div className="dash-grid">
                   <HabitsCard title="Commencer par de petites habitudes" />
                   {tipList || <div />}
@@ -141,6 +170,7 @@ export default function Programme() {
                   : <section className="card dash-welcome"><p className="eyebrow">Mon objectif</p><h2 className="dash-goal-title">{d.program.goal_label}</h2><p className="muted">Suivez votre progression semaine après semaine avec vos check-ins.</p></section>}
                 <NextStep d={d} />
               </div>
+              <Synthesis s={d.synthesis} />
               <div className="dash-grid">
                 <HabitsCard />
                 <div className="stack dash-col">
