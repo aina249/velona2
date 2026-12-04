@@ -188,7 +188,9 @@ export default function Contact() {
                   {contact.whatsapp ? <div><dt>WhatsApp</dt><dd><WhatsAppLink message="Bonjour Vélona, j'aimerais avoir plus d'informations." /></dd></div> : null}
                   {contact.email ? <div><dt>E-mail</dt><dd><EmailLink /></dd></div> : null}
                   {contact.address ? <div><dt>Cabinet</dt><dd>{contact.address}</dd></div> : null}
+                  {contact.hours ? <div><dt>Consultations</dt><dd>{contact.hours}</dd></div> : null}
                 </dl>
+                {contact.booking ? <p className="muted small">{contact.booking}</p> : null}
               </section>
               <section className="contact-test-card">
                 <h2>Pas encore sûr ?</h2>

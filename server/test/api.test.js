@@ -599,6 +599,8 @@ async function test(name, fn) {
     const r = await admin('PUT', '/api/admin/settings', { prices: { bilan: 50000 }, hack: { x: 1 } });
     assert.strictEqual(r.data.prices.bilan, 50000); assert.strictEqual(r.data.hack, undefined);
     const p = await anon('GET', '/api/public/settings'); assert.strictEqual(p.data.prices.bilan, 50000);
+    assert.ok(p.data.hours.length > 0 && /^\d\d:\d\d$/.test(p.data.hours[0].start_time), 'horaires de l’Agenda publiés');
+    assert.ok(Number.isInteger(p.data.booking.min_notice_hours) && Number.isInteger(p.data.booking.change_notice_hours), 'délais de réservation publiés');
   });
   await test('Changement de mot de passe', async () => {
     const r = await client('POST', '/api/auth/password', { current: 'motdepasse123', next: 'nouveau-mdp-456' }); assert.strictEqual(r.status, 200);

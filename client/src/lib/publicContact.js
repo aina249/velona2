@@ -15,6 +15,8 @@ const EMPTY = {
   email: "",
   deliveryArea: "Antananarivo",
   deliveryDays: ["lundi", "jeudi"],
+  hours: "",
+  booking: "",
 };
 
 const WEEK = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -39,6 +41,8 @@ function toContact(settings) {
     whatsappNumber: whatsapp.replace(/\D/g, ""),
     email: (c.email || "").trim(),
     deliveryArea: quartiers.length ? `Antananarivo (${quartiers.join(", ")})` : EMPTY.deliveryArea,
+    hours: hoursText((settings && settings.hours) || []),
+    booking: bookingText(settings && settings.booking),
     // Paramètres → Livraison ; dans l'ordre de la semaine
     deliveryDays: (((settings && settings.delivery && settings.delivery.days) || []).length ? settings.delivery.days : EMPTY.deliveryDays)
       .slice().sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b)),
@@ -94,12 +98,32 @@ export function usePublicPrices() {
  */
 export const PUBLIC_SOCIALS = [];
 
-export const PRACTICAL_INFORMATION = {
-  consultation: "Bilan nutritionnel de 60 min, au cabinet ou en visio.",
-  schedule: "Lundi–vendredi : 9h–12h et 14h–17h · samedi : 9h–12h.",
-  booking: "Réservation au moins 12 h à l’avance ; annulation possible jusqu’à 12 h avant le rendez-vous.",
-  payment: "Mobile Money (MVola, Orange Money ou Airtel Money), espèces ou virement.",
-};
+// « 09:00 » → « 9h », « 14:30 » → « 14h30 »
+const hourText = (t) => { const [h, m] = String(t).split(":"); return `${parseInt(h, 10)}h${m && m !== "00" ? m : ""}`; };
+
+/** Horaires de l'Agenda (weekday 0 = dimanche), jours aux plages identiques regroupés :
+ * « Lundi–vendredi : 9h–12h et 14h–17h · samedi : 9h–12h ». Vide sans horaires. */
+export function hoursText(rows) {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const days = order.map((wd) => ({ wd, ranges: rows.filter((r) => r.weekday === wd).map((r) => `${hourText(r.start_time)}–${hourText(r.end_time)}`).join(" et ") }));
+  const groups = [];
+  for (const d of days) {
+    const last = groups[groups.length - 1];
+    if (d.ranges && last && last.ranges === d.ranges && order.indexOf(last.to) + 1 === order.indexOf(d.wd)) last.to = d.wd;
+    else if (d.ranges) groups.push({ from: d.wd, to: d.wd, ranges: d.ranges });
+  }
+  const name = (wd) => WEEK[(wd + 6) % 7];
+  const text = groups.map((g) => `${g.from === g.to ? name(g.from) : `${name(g.from)}–${name(g.to)}`} : ${g.ranges}`).join(" · ");
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+}
+
+/** Délais de réservation et d'annulation (Paramètres → Livraison & agenda) */
+function bookingText(b) {
+  if (!b) return "";
+  const min = b.min_notice_hours > 0 ? `Réservation au moins ${b.min_notice_hours} h à l’avance` : "Réservation en ligne";
+  const change = b.change_notice_hours > 0 ? `report ou annulation jusqu’à ${b.change_notice_hours} h avant le rendez-vous` : "report ou annulation possibles en ligne";
+  return `${min} ; ${change}.`;
+}
 
 /** Lien WhatsApp avec message prérempli. Sans numéro renseigné dans le cockpit : page Contact. */
 export function whatsappLink(message = "Bonjour Vélona, j'aimerais avoir plus d'informations.", contact = current) {

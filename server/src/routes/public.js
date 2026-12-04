@@ -200,8 +200,13 @@ module.exports = (r) => {
   });
 
   r.get('/api/public/settings', async () => {
-    const s = await getSettings();
-    return { cabinet: s.cabinet, prices: s.prices, payment: s.payment, delivery: s.delivery };
+    const [s, hours] = await Promise.all([
+      getSettings(),
+      db.many(`SELECT weekday, to_char(start_time, 'HH24:MI') AS start_time, to_char(end_time, 'HH24:MI') AS end_time FROM availability ORDER BY weekday, start_time`),
+    ]);
+    // Horaires de consultation (Agenda) et délais de réservation (Paramètres) : affichés sur la page Contact
+    return { cabinet: s.cabinet, prices: s.prices, payment: s.payment, delivery: s.delivery, hours,
+      booking: { min_notice_hours: s.agenda.min_notice_hours, change_notice_hours: s.agenda.change_notice_hours } };
   });
 
   r.get('/api/public/slots', async () => ({ slots: await availableSlots() }));
