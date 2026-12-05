@@ -3,7 +3,7 @@ import { useLive } from '../../lib/live';
 import { get } from '../../lib/api';
 import { navigate, useRoute } from '../../lib/router';
 import { useLoad, fmtDate, fmtDateTime, relDays, num } from '../../lib/util';
-import { Async, Avatar, Badge, Button, Card, Empty, PageHeader, Tabs } from '../../ui/kit';
+import { Async, Avatar, Badge, Button, Card, Empty, Input, PageHeader, Tabs } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import Chat from '../shared/Chat';
 import { ReviewModal } from './Dossier';
@@ -51,18 +51,32 @@ export function Conversations() {
   useLive('message', silentReload);
   useLive('read', silentReload);
   const selected = query.client ? parseInt(query.client, 10) : null;
+  // Beaucoup de conversations : recherche par nom et filtre « Non lues »
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
   return (
     <div className="page">
       <PageHeader title="Messages" />
       <Async state={state}>
         {({ conversations }) => {
           const cur = conversations.find((c) => c.client_id === selected);
+          const unreadCount = conversations.filter((c) => c.unread).length;
+          const words = plain(search).split(/\s+/).filter(Boolean);
+          // La conversation ouverte reste dans la liste même une fois lue
+          const shown = conversations.filter((c) => (filter === 'all' || c.unread || c.client_id === selected)
+            && words.every((w) => plain(`${c.first_name} ${c.last_name}`).includes(w)));
           return (
             <div className={`inbox ${selected ? 'has-selection' : ''}`}>
               <div className="card nopad inbox-list">
                 {conversations.length ? (
+                  <div className="inbox-tools">
+                    <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un client" aria-label="Rechercher une conversation par nom" />
+                    <Tabs tabs={[['all', 'Toutes'], ['unread', 'Non lues', unreadCount || null]]} value={filter} onChange={setFilter} />
+                  </div>
+                ) : null}
+                {shown.length ? (
                   <ul className="list">
-                    {conversations.map((c) => (
+                    {shown.map((c) => (
                       <li key={c.client_id}>
                         <button type="button" className={`list-row link-row ${selected === c.client_id ? 'selected' : ''}`} onClick={() => { navigate(`/cockpit/messages?client=${c.client_id}`, { replace: true }); state.setData((d) => ({ ...d, conversations: d.conversations.map((x) => (x.client_id === c.client_id ? { ...x, unread: 0 } : x)) })); }}>
                           <Avatar user={c} size={40} />
@@ -78,7 +92,9 @@ export function Conversations() {
                       </li>
                     ))}
                   </ul>
-                ) : <Empty icon="message" title="Aucune conversation" />}
+                ) : !conversations.length ? <Empty icon="message" title="Aucune conversation" />
+                  : search ? <Empty icon="search" title="Aucun client trouvé">Vérifiez l'orthographe du nom.</Empty>
+                  : <Empty icon="check" title="Tout est lu">Aucun message en attente de réponse.</Empty>}
               </div>
               <div className="card nopad inbox-thread">
                 {selected ? (
@@ -98,6 +114,11 @@ export function Conversations() {
       </Async>
     </div>
   );
+}
+
+// Comparaison sans accents ni majuscules : « helene » trouve « Hélène »
+function plain(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
 export function Leads() {

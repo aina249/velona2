@@ -7240,3 +7240,20 @@ textarea.input {
     transition: none;
   }
 }
+
+/* Messagerie d'Annick : recherche et filtre « Non lues » en haut de la liste */
+.inbox-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 8px;
+  border-bottom: 1px solid var(--line);
+  /* Reste visible quand la liste défile */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.inbox-tools .tabs {
+  margin: 0;
+}
