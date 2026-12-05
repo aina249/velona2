@@ -6,11 +6,11 @@ import {
   FORMULA_LABELS, FORMULA_DESC, INVOICE_STATUS, APPT_STATUS, PAY_METHODS,
 } from '../../lib/util';
 import {
-  Async, Avatar, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Progress, Select, StatusBadge, Tabs, Textarea, useSubmit, Notice, useToast,
+  Async, Avatar, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Progress, Select, StatusBadge, Tabs, Textarea, useSubmit, Notice, useToast, StepForm,
 } from '../../ui/kit';
 import { LineChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
-import ProfileForm, { profilePayload } from '../shared/ProfileForm';
+import { profileSteps, profilePayload } from '../shared/ProfileForm';
 import Chat from '../shared/Chat';
 import { InvoiceView } from '../client/Profil';
 import MealJournal from '../shared/MealJournal';
@@ -156,28 +156,32 @@ function FicheTab({ d, reload }) {
   const save = useSubmit(async () => { await put(`/admin/clients/${d.user.id}`, { ...u, profile: profilePayload(p), checkin_fields: fields }); reload(); }, { success: 'Fiche enregistrée' });
   const reset = useSubmit(async () => setPwd((await post(`/admin/clients/${d.user.id}/reset-password`)).temp_password));
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); save.run(); }}>
-      <Card title="Compte">
-        <div className="grid-2">
-          <Field label="Prénom"><Input value={u.first_name} onChange={(e) => setU({ ...u, first_name: e.target.value })} /></Field>
-          <Field label="Nom"><Input value={u.last_name} onChange={(e) => setU({ ...u, last_name: e.target.value })} /></Field>
-          <Field label="E-mail"><Input type="email" value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} /></Field>
-          <Field label="Téléphone"><Input value={u.phone} onChange={(e) => setU({ ...u, phone: e.target.value })} /></Field>
-        </div>
-        <div className="field mt"><span className="label">Champs du check-in hebdomadaire</span>
-          <Pills multiple label="Champs du check-in" options={[['weight', 'Poids'], ['waist', 'Tour de taille'], ['energy', 'Énergie'], ['sleep', 'Sommeil'], ['glucose', 'Glycémie'], ['bp', 'Tension']]} value={fields} onChange={setFields} />
-          <p className="hint">Ajoutez la glycémie pour un client diabétique, la tension pour un client hypertendu.</p>
-        </div>
-        <div className="row-actions mt">
-          <Button variant="ghost" size="sm" icon="settings" loading={reset.busy} onClick={() => { if (confirm('Générer un nouveau mot de passe temporaire ? Le client sera déconnecté.')) reset.run(); }}>Réinitialiser le mot de passe</Button>
-          <Button variant="ghost" size="sm" onClick={() => setU({ ...u, active: !u.active })}>{u.active ? 'Désactiver le compte' : 'Réactiver le compte'}</Button>
-          {!u.active ? <Badge tone="warn">Sera désactivé à l'enregistrement</Badge> : null}
-        </div>
-        {pwd ? <Notice icon="settings">Nouveau mot de passe temporaire : <strong className="mono">{pwd}</strong>. Transmettez-le au client.</Notice> : null}
-      </Card>
-      <ProfileForm value={p} onChange={setP} />
-      <div className="sticky-actions"><Button type="submit" size="lg" icon="check" loading={save.busy}>Enregistrer la fiche</Button></div>
-    </form>
+    <StepForm
+      steps={[
+        { key: 'compte', title: 'Compte', content: (
+          <div>
+          <div className="grid-2">
+            <Field label="Prénom"><Input value={u.first_name} onChange={(e) => setU({ ...u, first_name: e.target.value })} /></Field>
+            <Field label="Nom"><Input value={u.last_name} onChange={(e) => setU({ ...u, last_name: e.target.value })} /></Field>
+            <Field label="E-mail"><Input type="email" value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} /></Field>
+            <Field label="Téléphone"><Input value={u.phone} onChange={(e) => setU({ ...u, phone: e.target.value })} /></Field>
+          </div>
+          <div className="field mt"><span className="label">Champs du check-in hebdomadaire</span>
+            <Pills multiple label="Champs du check-in" options={[['weight', 'Poids'], ['waist', 'Tour de taille'], ['energy', 'Énergie'], ['sleep', 'Sommeil'], ['glucose', 'Glycémie'], ['bp', 'Tension']]} value={fields} onChange={setFields} />
+            <p className="hint">Ajoutez la glycémie pour un client diabétique, la tension pour un client hypertendu.</p>
+          </div>
+          <div className="row-actions mt">
+            <Button variant="ghost" size="sm" icon="settings" loading={reset.busy} onClick={() => { if (confirm('Générer un nouveau mot de passe temporaire ? Le client sera déconnecté.')) reset.run(); }}>Réinitialiser le mot de passe</Button>
+            <Button variant="ghost" size="sm" onClick={() => setU({ ...u, active: !u.active })}>{u.active ? 'Désactiver le compte' : 'Réactiver le compte'}</Button>
+            {!u.active ? <Badge tone="warn">Sera désactivé à l'enregistrement</Badge> : null}
+          </div>
+          {pwd ? <Notice icon="settings">Nouveau mot de passe temporaire : <strong className="mono">{pwd}</strong>. Transmettez-le au client.</Notice> : null}
+          </div>
+        ) },
+        ...profileSteps(p, setP, { hints: false }),
+      ]}
+      onSubmit={() => save.run()} busy={save.busy} submitLabel="Enregistrer la fiche" saveAnyStep
+    />
   );
 }
 
@@ -225,62 +229,72 @@ function ConsultationForm({ initial, clientId, appointments, onCancel, onSaved }
   }, { success: 'Consultation enregistrée' });
   const appts = appointments.filter((a) => a.status === 'confirme');
   return (
-    <form className="stack consult-form" onSubmit={(e) => { e.preventDefault(); run(); }}>
-      <Card title={isNew ? 'Nouvelle consultation' : `Consultation du ${fmtDate(initial.consulted_at)}`}>
-        <div className="grid-3">
-          <Field label="Date"><Input type="date" value={f.consulted_at} onChange={set('consulted_at')} /></Field>
-          {isNew && appts.length ? <Field label="Rendez-vous lié"><Select placeholder="Aucun" options={appts.map((a) => [a.id, fmtDateTime(a.starts_at)])} value={f.appointment_id} onChange={(e) => setF({ ...f, appointment_id: e.target.value ? parseInt(e.target.value, 10) : null })} /></Field> : null}
-        </div>
-      </Card>
-      <Card title="Mesures anthropométriques">
-        <div className="grid-measures">
-          <Field label="Poids (kg)"><Input inputMode="decimal" value={f.weight} onChange={set('weight')} /></Field>
-          <Field label="Taille (cm)"><Input inputMode="decimal" value={f.height} onChange={set('height')} /></Field>
-          <div className="field calc"><span className="label">IMC (calculé)</span><strong>{bmi(f.weight, f.height)}</strong></div>
-          <Field label="Tour de taille (cm)"><Input inputMode="decimal" value={f.waist} onChange={set('waist')} /></Field>
-          <Field label="Tour de hanches (cm)"><Input inputMode="decimal" value={f.hip} onChange={set('hip')} /></Field>
-          <div className="field calc"><span className="label">Ratio T/H (calculé)</span><strong>{whr(f.waist, f.hip)}</strong></div>
-          <Field label="TA (mmHg)"><Input placeholder="12/8" value={f.bp} onChange={set('bp')} /></Field>
-          <Field label="FC (bpm)"><Input inputMode="numeric" value={f.hr} onChange={set('hr')} /></Field>
-          <Field label="Masse grasse (%)"><Input inputMode="decimal" value={f.fat_pct} onChange={set('fat_pct')} /></Field>
-          <Field label="Périmètre brachial"><Input value={f.muac} onChange={set('muac')} /></Field>
-        </div>
-        <details className="mt"><summary className="link">Indices pédiatriques (si applicable)</summary>
-          <div className="grid-3 mt">
-            <Field label="Poids pour âge"><Input value={f.peds.weight_age} onChange={(e) => setF({ ...f, peds: { ...f.peds, weight_age: e.target.value } })} /></Field>
-            <Field label="Taille pour âge"><Input value={f.peds.height_age} onChange={(e) => setF({ ...f, peds: { ...f.peds, height_age: e.target.value } })} /></Field>
-            <Field label="Périmètre brachial pour âge"><Input value={f.peds.muac_age} onChange={(e) => setF({ ...f, peds: { ...f.peds, muac_age: e.target.value } })} /></Field>
+    <StepForm
+      className="consult-form"
+      intro={<p className="consult-form-title"><strong>{isNew ? 'Nouvelle consultation' : `Consultation du ${fmtDate(initial.consulted_at)}`}</strong></p>}
+      onCancel={onCancel} onSubmit={() => run()} busy={busy} submitLabel="Enregistrer la consultation" saveAnyStep={!isNew}
+      steps={[
+        { key: 'mesures', title: 'Date et mesures', content: (
+          <div className="stack">
+            <div className="grid-3">
+              <Field label="Date"><Input type="date" value={f.consulted_at} onChange={set('consulted_at')} /></Field>
+              {isNew && appts.length ? <Field label="Rendez-vous lié"><Select placeholder="Aucun" options={appts.map((a) => [a.id, fmtDateTime(a.starts_at)])} value={f.appointment_id} onChange={(e) => setF({ ...f, appointment_id: e.target.value ? parseInt(e.target.value, 10) : null })} /></Field> : null}
+            </div>
+            <div className="grid-measures">
+              <Field label="Poids (kg)"><Input inputMode="decimal" value={f.weight} onChange={set('weight')} /></Field>
+              <Field label="Taille (cm)"><Input inputMode="decimal" value={f.height} onChange={set('height')} /></Field>
+              <div className="field calc"><span className="label">IMC (calculé)</span><strong>{bmi(f.weight, f.height)}</strong></div>
+              <Field label="Tour de taille (cm)"><Input inputMode="decimal" value={f.waist} onChange={set('waist')} /></Field>
+              <Field label="Tour de hanches (cm)"><Input inputMode="decimal" value={f.hip} onChange={set('hip')} /></Field>
+              <div className="field calc"><span className="label">Ratio T/H (calculé)</span><strong>{whr(f.waist, f.hip)}</strong></div>
+              <Field label="TA (mmHg)"><Input placeholder="12/8" value={f.bp} onChange={set('bp')} /></Field>
+              <Field label="FC (bpm)"><Input inputMode="numeric" value={f.hr} onChange={set('hr')} /></Field>
+              <Field label="Masse grasse (%)"><Input inputMode="decimal" value={f.fat_pct} onChange={set('fat_pct')} /></Field>
+              <Field label="Périmètre brachial"><Input value={f.muac} onChange={set('muac')} /></Field>
+            </div>
+            <details><summary className="link">Indices pédiatriques (si applicable)</summary>
+              <div className="grid-3 mt">
+                <Field label="Poids pour âge"><Input value={f.peds.weight_age} onChange={(e) => setF({ ...f, peds: { ...f.peds, weight_age: e.target.value } })} /></Field>
+                <Field label="Taille pour âge"><Input value={f.peds.height_age} onChange={(e) => setF({ ...f, peds: { ...f.peds, height_age: e.target.value } })} /></Field>
+                <Field label="Périmètre brachial pour âge"><Input value={f.peds.muac_age} onChange={(e) => setF({ ...f, peds: { ...f.peds, muac_age: e.target.value } })} /></Field>
+              </div>
+            </details>
           </div>
-        </details>
-      </Card>
-      <Card title="Bilan biologique (si disponible)">
-        <div className="grid-3">
-          <Field label="Glycémie à jeun"><Input placeholder="Ex. 1,05 g/L" value={f.glucose} onChange={set('glucose')} /></Field>
-          <Field label="Albuminémie"><Input placeholder="g/L" value={f.albumin} onChange={set('albumin')} /></Field>
-          <Field label="Cholestérol total"><Input placeholder="g/L" value={f.cholesterol} onChange={set('cholesterol')} /></Field>
-          <Field label="Triglycérides"><Input placeholder="g/L" value={f.triglycerides} onChange={set('triglycerides')} /></Field>
-          <Field label="Hémoglobine"><Input placeholder="g/dL" value={f.hemoglobin} onChange={set('hemoglobin')} /></Field>
-          <Field label="Date du bilan"><Input type="date" value={f.bio_date} onChange={set('bio_date')} /></Field>
-        </div>
-        <Field label="Autres examens" className="mt"><Input placeholder="HbA1c, ferritine…" value={f.other_tests} onChange={set('other_tests')} /></Field>
-      </Card>
-      <Card title="Évaluation et suite">
-        <div className="stack">
-          <Field label="Observations"><Textarea value={f.observations} onChange={set('observations')} /></Field>
-          <Field label="Évaluation nutritionnelle"><Textarea value={f.assessment} onChange={set('assessment')} placeholder="Habitudes, apports, points à améliorer" /></Field>
-          <Field label="Conclusion"><Textarea value={f.conclusion} onChange={set('conclusion')} /></Field>
-          <div className="grid-2">
-            <Field label="Programme proposé"><Select placeholder="—" options={['Consultation simple', 'Programme 30 jours', 'Programme 60 jours', 'Programme 90 jours']} value={f.program_prescribed} onChange={set('program_prescribed')} /></Field>
-            <Field label="Repas livrés proposés"><Select placeholder="—" options={['Non', 'Essentiel', 'Équilibre', 'Sérénité']} value={f.meals_prescribed} onChange={set('meals_prescribed')} /></Field>
-            <Field label="Prochain rendez-vous"><Input type="date" value={f.next_appointment} onChange={set('next_appointment')} /></Field>
-            <Field label="Tarif appliqué"><Input placeholder="Ex. 50 000 MGA" value={f.fee} onChange={set('fee')} /></Field>
+        ) },
+        { key: 'biologie', title: 'Bilan biologique', hint: 'Si le client en a un : sinon, passez à l’étape suivante.', content: (
+          <div className="stack">
+            <div className="grid-3">
+              <Field label="Glycémie à jeun"><Input placeholder="Ex. 1,05 g/L" value={f.glucose} onChange={set('glucose')} /></Field>
+              <Field label="Albuminémie"><Input placeholder="g/L" value={f.albumin} onChange={set('albumin')} /></Field>
+              <Field label="Cholestérol total"><Input placeholder="g/L" value={f.cholesterol} onChange={set('cholesterol')} /></Field>
+              <Field label="Triglycérides"><Input placeholder="g/L" value={f.triglycerides} onChange={set('triglycerides')} /></Field>
+              <Field label="Hémoglobine"><Input placeholder="g/dL" value={f.hemoglobin} onChange={set('hemoglobin')} /></Field>
+              <Field label="Date du bilan"><Input type="date" value={f.bio_date} onChange={set('bio_date')} /></Field>
+            </div>
+            <Field label="Autres examens"><Input placeholder="HbA1c, ferritine…" value={f.other_tests} onChange={set('other_tests')} /></Field>
           </div>
-          <Field label="Notes internes (jamais visibles par le client)"><Textarea value={f.internal_notes} onChange={set('internal_notes')} /></Field>
-          <Notice icon="alert" tone="warn">Si un symptôme ou une valeur vous inquiète, orientez le client vers son médecin et notez-le ici.</Notice>
-        </div>
-      </Card>
-      <div className="row-actions sticky-actions"><Button variant="ghost" onClick={onCancel}>Annuler</Button><Button type="submit" icon="check" loading={busy}>Enregistrer la consultation</Button></div>
-    </form>
+        ) },
+        { key: 'evaluation', title: 'Évaluation', content: (
+          <div className="stack">
+            <Field label="Observations"><Textarea value={f.observations} onChange={set('observations')} /></Field>
+            <Field label="Évaluation nutritionnelle"><Textarea value={f.assessment} onChange={set('assessment')} placeholder="Habitudes, apports, points à améliorer" /></Field>
+            <Field label="Conclusion" hint="Visible par le client dans « Mon programme »"><Textarea value={f.conclusion} onChange={set('conclusion')} /></Field>
+          </div>
+        ) },
+        { key: 'suite', title: 'Suite proposée', content: (
+          <div className="stack">
+            <div className="grid-2">
+              <Field label="Programme proposé" hint="Visible par le client"><Select placeholder="—" options={['Consultation simple', 'Programme 30 jours', 'Programme 60 jours', 'Programme 90 jours']} value={f.program_prescribed} onChange={set('program_prescribed')} /></Field>
+              <Field label="Repas livrés proposés" hint="Visible par le client"><Select placeholder="—" options={['Non', 'Essentiel', 'Équilibre', 'Sérénité']} value={f.meals_prescribed} onChange={set('meals_prescribed')} /></Field>
+              <Field label="Prochain rendez-vous"><Input type="date" value={f.next_appointment} onChange={set('next_appointment')} /></Field>
+              <Field label="Tarif appliqué"><Input placeholder="Ex. 50 000 MGA" value={f.fee} onChange={set('fee')} /></Field>
+            </div>
+            <Field label="Notes internes (jamais visibles par le client)"><Textarea value={f.internal_notes} onChange={set('internal_notes')} /></Field>
+            <Notice icon="alert" tone="warn">Si un symptôme ou une valeur vous inquiète, orientez le client vers son médecin et notez-le ici.</Notice>
+          </div>
+        ) },
+      ]}
+    />
   );
 }
 

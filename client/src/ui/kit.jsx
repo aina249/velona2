@@ -838,3 +838,89 @@ export function Scale({
     </div>
   );
 }
+
+// ---------- Formulaire en étapes ----------
+/**
+ * Un long formulaire découpé en étapes courtes : « Précédent », « Suivant » et « 2/4 » en bas.
+ * Les valeurs restent dans l'état du parent : changer d'étape ne perd rien.
+ * « Suivant » vérifie les champs de l'étape affichée (required, type…) avant d'avancer ;
+ * la touche Entrée passe aussi à l'étape suivante, et n'enregistre qu'à la dernière.
+ * saveAnyStep : un bouton « Enregistrer » sur chaque étape (fiche déjà remplie, modification rapide).
+ * @param {{ steps: { key: string, title: string, hint?: string, content: ReactNode }[], onSubmit: () => void,
+ *   busy?: boolean, submitLabel?: string, submitIcon?: string, onCancel?: () => void, saveAnyStep?: boolean,
+ *   intro?: ReactNode, outro?: ReactNode, className?: string }} props
+ */
+export function StepForm({ steps, onSubmit, busy = false, submitLabel = "Enregistrer", submitIcon = "check", onCancel, saveAnyStep = false, intro = null, outro = null, className = "" }) {
+  const [index, setIndex] = useState(0);
+  const titleRef = useRef(null);
+  const bodyRef = useRef(null);
+  const moved = useRef(false);
+  const i = Math.min(index, steps.length - 1);
+  const step = steps[i];
+  const last = i === steps.length - 1;
+
+  // Champs de l'étape affichée : le premier invalide est signalé par le navigateur
+  const stepValid = () => {
+    const els = bodyRef.current ? bodyRef.current.querySelectorAll("input, select, textarea") : [];
+    for (const el of els) if (!el.checkValidity()) { el.reportValidity(); return false; }
+    return true;
+  };
+  const goTo = (n) => {
+    if (n === i) return;
+    if (n > i && !stepValid()) return;
+    moved.current = true;
+    setIndex(n);
+  };
+  // Après un changement d'étape : retour en haut du formulaire, focus sur le titre (lecteurs d'écran)
+  useEffect(() => {
+    if (!moved.current || !titleRef.current) return;
+    titleRef.current.focus({ preventScroll: true });
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    titleRef.current.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [i]);
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!stepValid()) return;
+    if (!last) return goTo(i + 1);
+    onSubmit();
+  };
+  const save = () => { if (stepValid()) onSubmit(); };
+
+  return (
+    <form className={`step-form stack ${className}`} onSubmit={submit}>
+      {intro}
+      <Card className="step-card">
+        <div className="step-head">
+          <p className="eyebrow">Étape {i + 1} sur {steps.length}</p>
+          <h2 ref={titleRef} tabIndex={-1}>{step.title}</h2>
+          {step.hint ? <p className="muted small">{step.hint}</p> : null}
+        </div>
+        <div ref={bodyRef} key={step.key} className="step-body fade-up">{step.content}</div>
+      </Card>
+      {last ? outro : null}
+      <div className="step-foot sticky-actions">
+        <div className="step-side">
+          {i > 0 ? <Button variant="ghost" icon="back" onClick={() => goTo(i - 1)}>Précédent</Button>
+            : onCancel ? <Button variant="ghost" onClick={onCancel}>Annuler</Button> : null}
+        </div>
+        <div className="step-count">
+          <ol className="step-dots" aria-label="Étapes du formulaire">
+            {steps.map((s, k) => (
+              <li key={s.key}>
+                <button type="button" className={`step-dot${k === i ? " is-current" : k < i ? " is-done" : ""}`}
+                  aria-label={`Étape ${k + 1} : ${s.title}`} aria-current={k === i ? "step" : undefined} title={s.title} onClick={() => goTo(k)} />
+              </li>
+            ))}
+          </ol>
+          <span className="step-num" aria-hidden="true">{i + 1}/{steps.length}</span>
+        </div>
+        <div className="step-side step-side-end">
+          {saveAnyStep && !last ? <Button variant="ghost" icon={submitIcon} loading={busy} onClick={save} className="step-save">Enregistrer</Button> : null}
+          {last ? <Button type="submit" icon={submitIcon} loading={busy}>{submitLabel}</Button>
+            : <Button type="submit" className="step-next">Suivant <Icon name="chevron" size={18} /></Button>}
+        </div>
+      </div>
+    </form>
+  );
+}

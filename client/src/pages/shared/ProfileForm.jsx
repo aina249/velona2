@@ -1,9 +1,11 @@
 import React from 'react';
 import { CONDITIONS } from '../../lib/util';
-import { Card, Field, Input, Pills, Select, Textarea } from '../../ui/kit';
+import { Field, Input, Pills, Select, Textarea } from '../../ui/kit';
 
-// Partie « patient » de la fiche de renseignements (remplie par le client ou par Annick)
-export default function ProfileForm({ value, onChange }) {
+// Partie « patient » de la fiche de renseignements (remplie par le client ou par Annick),
+// découpée en 4 étapes pour <StepForm>. extra : champs ajoutés en tête de la 1re étape (ex. téléphone) ;
+// hints : phrases d'aide adressées au client (masquées quand Annick remplit la fiche).
+export function profileSteps(value, onChange, { extra = null, hints = true } = {}) {
   const p = value;
   const set = (k) => (e) => onChange({ ...p, [k]: e && e.target ? e.target.value : e });
   const h = p.habits || {};
@@ -12,24 +14,34 @@ export default function ProfileForm({ value, onChange }) {
     ['breakfast', 'Petit-déjeuner', 'Ex. pain, café au lait'], ['snack_am', 'Collation du matin', 'Si applicable'],
     ['lunch', 'Déjeuner', 'Ex. riz, légumes, viande'], ['snack_pm', "Collation de l'après-midi", 'Si applicable'], ['dinner', 'Dîner', 'Ex. soupe, féculents'],
   ];
-  return (
-    <div className="stack">
-      <Card title="Identité">
-        <div className="grid-2">
-          <Field label="Date de naissance"><Input type="date" value={p.birth_date} onChange={set('birth_date')} /></Field>
-          <div className="field"><span className="label">Sexe</span><Pills label="Sexe" options={[['F', 'Féminin'], ['M', 'Masculin'], ['A', 'Autre']]} value={p.sex} onChange={set('sex')} /></div>
-          <Field label="Nationalité"><Input value={p.nationality} onChange={set('nationality')} placeholder="Ex. malgache, française…" /></Field>
-          <Field label="Profession"><Input value={p.occupation} onChange={set('occupation')} /></Field>
-          <Field label="Quartier"><Input value={p.quartier} onChange={set('quartier')} placeholder="Ex. Ankadivato" /></Field>
-          <Field label="Adresse"><Input value={p.address} onChange={set('address')} /></Field>
-          <div className="field"><span className="label">Activité professionnelle</span><Pills label="Activité" options={[['sedentaire', 'Sédentaire'], ['debout', 'Debout'], ['physique', 'Physique']]} value={p.activity_level} onChange={set('activity_level')} /></div>
-          <div className="field"><span className="label">Suivi préféré</span><Pills label="Suivi" options={[['whatsapp', 'WhatsApp'], ['visio', 'Visio'], ['cabinet', 'Au cabinet']]} value={p.follow_channel} onChange={set('follow_channel')} /></div>
-          <Field label="Situation familiale"><Select placeholder="—" options={[['celibataire', 'Célibataire'], ['couple', 'En couple'], ['marie', 'Marié(e)'], ['parent_isole', 'Parent isolé']]} value={p.family_status} onChange={set('family_status')} /></Field>
-          <Field label="Personnes au foyer"><Input type="number" min="1" max="30" value={p.household_size} onChange={set('household_size')} /></Field>
+  return [
+    {
+      key: 'identite',
+      title: 'Identité',
+      hint: hints && 'Pour mieux connaître votre quotidien.',
+      content: (
+        <div className="stack">
+          {extra}
+          <div className="grid-2">
+            <Field label="Date de naissance"><Input type="date" value={p.birth_date} onChange={set('birth_date')} /></Field>
+            <div className="field"><span className="label">Sexe</span><Pills label="Sexe" options={[['F', 'Féminin'], ['M', 'Masculin'], ['A', 'Autre']]} value={p.sex} onChange={set('sex')} /></div>
+            <Field label="Nationalité"><Input value={p.nationality} onChange={set('nationality')} placeholder="Ex. malgache, française…" /></Field>
+            <Field label="Profession"><Input value={p.occupation} onChange={set('occupation')} /></Field>
+            <Field label="Quartier"><Input value={p.quartier} onChange={set('quartier')} placeholder="Ex. Ankadivato" /></Field>
+            <Field label="Adresse"><Input value={p.address} onChange={set('address')} /></Field>
+            <div className="field"><span className="label">Activité professionnelle</span><Pills label="Activité" options={[['sedentaire', 'Sédentaire'], ['debout', 'Debout'], ['physique', 'Physique']]} value={p.activity_level} onChange={set('activity_level')} /></div>
+            <div className="field"><span className="label">Suivi préféré</span><Pills label="Suivi" options={[['whatsapp', 'WhatsApp'], ['visio', 'Visio'], ['cabinet', 'Au cabinet']]} value={p.follow_channel} onChange={set('follow_channel')} /></div>
+            <Field label="Situation familiale"><Select placeholder="—" options={[['celibataire', 'Célibataire'], ['couple', 'En couple'], ['marie', 'Marié(e)'], ['parent_isole', 'Parent isolé']]} value={p.family_status} onChange={set('family_status')} /></Field>
+            <Field label="Personnes au foyer"><Input type="number" min="1" max="30" value={p.household_size} onChange={set('household_size')} /></Field>
+          </div>
         </div>
-      </Card>
-
-      <Card title="Raison de la consultation et santé">
+      ),
+    },
+    {
+      key: 'sante',
+      title: 'Raison de la consultation et santé',
+      hint: hints && 'Ces informations restent confidentielles.',
+      content: (
         <div className="stack">
           <Field label="Raison principale"><Textarea value={p.reason} onChange={set('reason')} placeholder="Ex. perte de poids, diabète, grossesse, mieux manger…" /></Field>
           <div className="field"><span className="label">Particularités de santé connues</span><Pills multiple label="Particularités" options={CONDITIONS} value={p.conditions || []} onChange={set('conditions')} /></div>
@@ -41,9 +53,13 @@ export default function ProfileForm({ value, onChange }) {
             <Field label="Raison de l'interdiction"><Input value={p.forbidden_reason} onChange={set('forbidden_reason')} placeholder="Religieuse, culturelle, médicale…" /></Field>
           </div>
         </div>
-      </Card>
-
-      <Card title="Habitudes alimentaires">
+      ),
+    },
+    {
+      key: 'habitudes',
+      title: 'Habitudes alimentaires',
+      hint: hints && 'Ce que vous mangez aujourd’hui, sans jugement.',
+      content: (
         <div className="stack">
           <div className="grid-2">
             <Field label="Aliments de base"><Input value={h.staples} onChange={setH('staples')} placeholder="Riz, manioc, pain…" /></Field>
@@ -68,9 +84,13 @@ export default function ProfileForm({ value, onChange }) {
             ))}
           </div>
         </div>
-      </Card>
-
-      <Card title="Activité physique et objectifs">
+      ),
+    },
+    {
+      key: 'objectifs',
+      title: 'Activité physique et objectifs',
+      hint: hints && 'Dernière étape : ce que vous attendez de votre suivi.',
+      content: (
         <div className="stack">
           <div className="field"><span className="label">Sport</span><Pills label="Sport" options={[['non', 'Non'], ['occasionnel', 'Occasionnel'], ['regulier', 'Régulier'], ['intensif', 'Intensif']]} value={h.sport} onChange={setH('sport')} /></div>
           <Field label="Type d'activité et fréquence"><Input value={h.sport_detail} onChange={setH('sport_detail')} placeholder="Ex. marche 3 fois par semaine" /></Field>
@@ -79,9 +99,9 @@ export default function ProfileForm({ value, onChange }) {
           <div className="field"><span className="label">Intéressé(e) par les repas livrés ?</span><Pills label="Repas livrés" options={[['oui', 'Oui'], ['non', 'Non'], ['info', 'Je veux en savoir plus']]} value={p.meal_interest} onChange={set('meal_interest')} /></div>
           <div className="field"><span className="label">Comment avez-vous connu Vélona ?</span><Pills label="Source" options={[['instagram', 'Instagram'], ['facebook', 'Facebook'], ['whatsapp', 'WhatsApp'], ['bouche_a_oreille', 'Bouche à oreille'], ['autre', 'Autre']]} value={p.source} onChange={set('source')} /></div>
         </div>
-      </Card>
-    </div>
-  );
+      ),
+    },
+  ];
 }
 
 // Champs envoyés à l'API (ignore les champs techniques)

@@ -3,9 +3,9 @@ import { post, put } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Link, navigate } from '../../lib/router';
 import { useLoad, fmtDate, mga, INVOICE_STATUS, PAY_METHODS } from '../../lib/util';
-import { Async, Avatar, Button, Card, Empty, Field, Input, Modal, PageHeader, PasswordInput, Pills, StatusBadge, useSubmit, Notice } from '../../ui/kit';
+import { Async, Avatar, Button, Card, Empty, Field, Input, Modal, PageHeader, PasswordInput, Pills, StatusBadge, useSubmit, Notice, StepForm } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
-import ProfileForm, { profilePayload } from '../shared/ProfileForm';
+import { profileSteps, profilePayload } from '../shared/ProfileForm';
 import PushSettings from '../shared/PushSettings';
 import ThemeSettings from '../shared/ThemeSettings';
 
@@ -72,17 +72,19 @@ export function Fiche() {
   const [phone, setPhone] = useState('');
   useEffect(() => { if (state.data && !p) { setP(state.data.profile || {}); setPhone(state.data.user.phone || ''); } }, [state.data]);
   const { run, busy } = useSubmit(() => put('/me/profile', { ...profilePayload(p), phone }), { success: 'Fiche enregistrée' });
+  // Fiche déjà remplie : « Enregistrer » sur chaque étape pour une modification rapide
+  const saved = state.data && state.data.profile;
+  const filled = !!(saved && (saved.birth_date || saved.reason));
   return (
     <div className="page">
       <PageHeader title="Ma fiche de renseignements" subtitle="Elle aide Annick à préparer votre bilan" back="/app/profil" />
       <Async state={state}>
         {() => (p ? (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); run(); }}>
-            <Card><Field label="Téléphone / WhatsApp"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field></Card>
-            <ProfileForm value={p} onChange={setP} />
-            <Notice icon="leaf">Ces informations sont confidentielles et utilisées uniquement pour votre suivi nutritionnel.</Notice>
-            <div className="sticky-actions"><Button type="submit" size="lg" loading={busy} icon="check" className="block">Enregistrer ma fiche</Button></div>
-          </form>
+          <StepForm
+            steps={profileSteps(p, setP, { extra: <Field label="Téléphone / WhatsApp"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field> })}
+            onSubmit={() => run()} busy={busy} submitLabel="Enregistrer ma fiche" saveAnyStep={filled}
+            outro={<Notice icon="leaf">Ces informations sont confidentielles et utilisées uniquement pour votre suivi nutritionnel.</Notice>}
+          />
         ) : null)}
       </Async>
     </div>
