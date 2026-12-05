@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { post, put } from '../../lib/api';
 import { useLoad, todayStr, mondayOf, addDays, fmtShort, fmtDay, DAYS, SLOTS, FORMULA_LABELS, FORMULA_DESC, ORDER_STATUS, mga, slotLabel } from '../../lib/util';
-import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, useToast, Notice, Badge } from '../../ui/kit';
+import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, useToast, Notice, Badge, askConfirm } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import { MapFrame, parseCoords, hasCoords, coordsText, directionsUrl, getPosition, geoErrorMessage, farFromTana } from '../../ui/map';
 import { Link } from '../../lib/router';
@@ -22,6 +22,7 @@ export function MenuWeek({ items, day, setDay }) {
         <div className="stack">
           {byDay.map((i, k) => (
             <article key={k} className="meal-card fade-up" style={{ animationDelay: `${k * 60}ms` }}>
+              {i.meal && i.meal.photo ? <img className="meal-card-photo" src={`/api/files/${i.meal.photo}`} alt={`Photo : ${i.meal.name}`} loading="lazy" /> : null}
               <span className={`meal-slot slot-${i.slot}`}>{slotLabel(i.slot)}</span>
               <h3>{i.meal ? i.meal.name : 'Plat à définir'}</h3>
               {i.meal && i.meal.description ? <p className="muted">{i.meal.description}</p> : null}
@@ -66,6 +67,7 @@ function WeekGrid({ items, week, today, delivered, logged }) {
                   <td key={d} className={`${date === today ? 'is-today' : ''}${it ? '' : ' is-empty'}`}>
                     {it ? (
                       <>
+                        {it.meal && it.meal.photo ? <img className="menu-grid-photo" src={`/api/files/${it.meal.photo}`} alt="" loading="lazy" /> : null}
                         <strong>{it.meal ? it.meal.name : 'Plat à définir'}</strong>
                         <span className="menu-marks">
                           {isDelivered.has(key) ? <span className="menu-mark is-delivered" title="Livré par Vélona"><Icon name="bike" size={14} /><span className="sr-only">Livré par Vélona</span></span> : null}
@@ -185,7 +187,7 @@ export function Repas() {
                   ) : <Notice icon="pin" tone="warn">Ajoutez le point GPS exact de livraison pour que le livreur vous trouve sans détour. <button type="button" className="link" onClick={() => setEditing(true)}>Ajouter</button></Notice>}
                   <div className="row-actions">
                     {s.status === 'actif' ? <Button variant="secondary" size="sm" loading={busy} onClick={() => run('pause')}>Mettre en pause</Button>
-                      : s.status === 'demande' ? <Button variant="ghost" size="sm" loading={busy} onClick={() => { if (confirm('Annuler votre demande de formule repas ?')) run('arrete'); }}>Annuler ma demande</Button>
+                      : s.status === 'demande' ? <Button variant="ghost" size="sm" loading={busy} onClick={async () => { if (await askConfirm({ title: 'Annuler votre demande ?', message: 'Votre demande de formule repas sera retirée. Vous pourrez en refaire une plus tard.', confirmLabel: 'Annuler ma demande', cancelLabel: 'Garder', danger: true })) run('arrete'); }}>Annuler ma demande</Button>
                       : <Button size="sm" loading={busy} onClick={() => run('actif')}>{s.status === 'pause' ? 'Reprendre les livraisons' : 'Redemander cette formule'}</Button>}
                   </div>
                 </Card>
@@ -229,7 +231,7 @@ export function Repas() {
                           {o.can_skip || o.can_restore ? <p className="muted small">Modifiable jusqu'au {fmtShort(o.skip_deadline)}</p> : null}
                         </div>
                         <StatusBadge map={ORDER_STATUS} value={o.status} />
-                        {o.can_skip ? <Button variant="ghost" size="sm" loading={skip.busy} onClick={() => { if (confirm(`Sauter la livraison du ${fmtDay(o.delivery_date)} ? Annick et la cuisine seront prévenues.`)) skip.run(o, 'skip'); }}>Sauter</Button> : null}
+                        {o.can_skip ? <Button variant="ghost" size="sm" loading={skip.busy} onClick={async () => { if (await askConfirm({ title: `Sauter la livraison du ${fmtDay(o.delivery_date)} ?`, message: 'Vous ne recevrez pas les repas de cette livraison. Annick et la cuisine seront prévenues.', confirmLabel: 'Sauter la livraison', cancelLabel: 'Garder' })) skip.run(o, 'skip'); }}>Sauter</Button> : null}
                         {o.can_restore ? <Button variant="secondary" size="sm" loading={skip.busy} onClick={() => skip.run(o, 'restore')}>Rétablir</Button> : null}
                       </li>
                     ))}

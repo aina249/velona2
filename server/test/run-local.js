@@ -58,6 +58,7 @@ const env = {
   SMTP_URL: '',
   DAILY_API_KEY: '',
   DAILY_DOMAIN: '',
+  GEMINI_API_KEY: '', // assistant IA : jamais d'appel réel à Google pendant les tests
   UPLOADS_DIR: uploads,
 };
 
@@ -92,7 +93,7 @@ async function waitForServer(server) {
     console.log('\n— Tests de bout en bout —');
     const api = await run('test/api.test.js');
     let unit = 0;
-    for (const t of ['video', 'push', 'pdf', 'domain']) {
+    for (const t of ['video', 'push', 'pdf', 'domain', 'assistant']) {
       console.log(`\n— Tests unitaires : ${t} —`);
       unit += await run(`test/${t}.test.js`);
     }

@@ -1,43 +1,11 @@
-import React, { useId, useState } from "react";
+import React, { useState } from "react";
 import { ButtonLink } from "../../ui/kit";
 import { whatsappLink, usePublicContact } from "../../lib/publicContact";
 import PublicFooter from "./PublicFooter";
 import PublicHeader from "./PublicHeader";
 import { EmailLink, WhatsAppLink } from "./PublicContactDetails";
 import { useAuth } from "../../lib/auth";
-
-const FAQS = [
-  ["Comment se passe le bilan ?", "Le bilan dure environ une heure, au cabinet ou en visio. Annick fait le point avec vous sur vos habitudes, vos contraintes et votre objectif."],
-  ["Le suivi est-il en ligne ?", "Oui. Après le bilan, un check-in hebdomadaire dans l'application permet de suivre vos progrès et d'ajuster votre plan."],
-  ["Où livrez-vous les repas ?", "Les repas sont livrés à Antananarivo centre. Les jours et quartiers desservis sont confirmés avec vous lors de la commande."],
-  ["Comment payer ?", "Le règlement peut se faire par Mobile Money, en espèces ou par virement. Les modalités vous sont confirmées avant le démarrage."],
-  ["Puis-je arrêter mon programme ?", "Oui. Le programme est construit avec vous : nous faisons le point ensemble si votre situation ou votre objectif évolue."],
-  ["Vélona remplace-t-il mon médecin ?", "Non. Vélona propose un accompagnement en nutrition et hygiène de vie, sans diagnostic ni modification de traitement médical."],
-  ["Que deviennent mes données ?", "Vos informations servent uniquement à organiser votre accompagnement nutritionnel. Elles ne sont jamais revendues ni utilisées à d'autres fins."],
-];
-
-function FaqItem({ question, answer }) {
-  const [open, setOpen] = useState(false);
-  const answerId = useId();
-  return (
-    <article className={`contact-faq-item${open ? " is-open" : ""}`}>
-      <h3>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={answerId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <span>{question}</span>
-          <span className="contact-faq-sign" aria-hidden="true">{open ? "−" : "+"}</span>
-        </button>
-      </h3>
-      <div id={answerId} className="contact-faq-answer" hidden={!open}>
-        <p>{answer}</p>
-      </div>
-    </article>
-  );
-}
+import FaqBot from "./FaqBot";
 
 export default function Contact() {
   const contact = usePublicContact(); // réaffiche les liens WhatsApp quand les coordonnées arrivent
@@ -204,9 +172,8 @@ export default function Contact() {
         <section className="contact-faq">
           <div className="vac-container">
             <h2>Questions fréquentes</h2>
-            <div className="contact-faq-list">
-              {FAQS.map(([question, answer]) => <FaqItem key={question} question={question} answer={answer} />)}
-            </div>
+            <p className="contact-faq-lead">Posez votre question à l&apos;assistant Vélona : bilan, programmes, repas livrés, paiement…</p>
+            <FaqBot bookTo={bookOnline} />
           </div>
         </section>
       </main>

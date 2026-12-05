@@ -17,6 +17,7 @@ const EMPTY = {
   deliveryDays: ["lundi", "jeudi"],
   hours: "",
   booking: "",
+  assistant: false, // assistant IA de la FAQ disponible (clé Gemini sur le serveur)
 };
 
 const WEEK = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -43,6 +44,7 @@ function toContact(settings) {
     deliveryArea: quartiers.length ? `Antananarivo (${quartiers.join(", ")})` : EMPTY.deliveryArea,
     hours: hoursText((settings && settings.hours) || []),
     booking: bookingText(settings && settings.booking),
+    assistant: Boolean(settings && settings.assistant),
     // Paramètres → Livraison ; dans l'ordre de la semaine
     deliveryDays: (((settings && settings.delivery && settings.delivery.days) || []).length ? settings.delivery.days : EMPTY.deliveryDays)
       .slice().sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b)),

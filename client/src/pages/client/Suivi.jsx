@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { post, compressImage } from '../../lib/api';
 import { navigate } from '../../lib/router';
 import { useLoad, fmtDate, num, addDays, mondayOf } from '../../lib/util';
-import { Async, Button, Card, Field, Input, PageHeader, Pills, Scale, Tabs, Textarea, Empty, useSubmit, Notice } from '../../ui/kit';
+import { Async, Button, Card, Field, Input, PageHeader, Pills, Scale, Tabs, Textarea, Empty, useSubmit, useToast, Notice } from '../../ui/kit';
 import { LineChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
 import HabitsCard from './Habits';
@@ -200,11 +200,12 @@ export function Checkin() {
   const dash = useLoad('/me/dashboard');
   const [f, setF] = useState({ weight: '', waist: '', energy: null, sleep: null, glucose: '', bp: '', note: '', photo: null });
   const [done, setDone] = useState(false);
+  const toast = useToast();
   const { run, busy } = useSubmit(async () => { await post('/me/checkins', f); setDone(true); });
   const onPhoto = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    try { setF({ ...f, photo: await compressImage(file) }); } catch (err) { alert(err.message); }
+    try { setF({ ...f, photo: await compressImage(file) }); } catch (err) { toast(err.message, 'danger'); }
   };
   if (done) {
     return (

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { post, put } from '../../lib/api';
+import { post, put, compressImage } from '../../lib/api';
 import { useLoad, SLOTS, slotLabel, fmtDate } from '../../lib/util';
-import { Async, Badge, Button, Empty, Field, Input, Modal, PageHeader, Pills, Select, Tabs, Textarea, useSubmit, Notice } from '../../ui/kit';
+import { Async, Badge, Button, Empty, Field, Input, Modal, PageHeader, Pills, Select, Tabs, Textarea, useSubmit, useToast, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 
 const PROFILES = [['poids', 'Perte de poids'], ['diabete', 'Diabète'], ['grossesse', 'Grossesse'], ['hypertension', 'Hypertension'], ['energie', 'Énergie']];
@@ -28,6 +28,9 @@ export default function Meals() {
                 <div className="meal-grid">
                   {list.map((m) => (
                     <button key={m.id} type="button" className={`meal-tile ${m.active ? '' : 'inactive'}`} onClick={() => setEdit({ ...m, ingredients: m.ingredients.length ? m.ingredients : [{ name: '', qty: '', unit: 'g' }] })}>
+                      {m.photo
+                        ? <img className="meal-tile-photo" src={`/api/files/${m.photo}`} alt="" loading="lazy" />
+                        : <span className="meal-tile-photo is-empty" aria-hidden="true"><Icon name="camera" size={22} /><span>Pas encore de photo</span></span>}
                       <span className={`meal-slot slot-${m.meal_type}`}>{slotLabel(m.meal_type)}</span>
                       <strong>{m.name}</strong>
                       {m.description ? <span className="muted small">{m.description}</span> : null}
@@ -49,6 +52,16 @@ export default function Meals() {
 
 function MealModal({ meal, onClose, onDone }) {
   const [m, setM] = useState({ ...meal, tagsText: (meal.tags || []).join(', ') });
+  // photo : undefined = inchangée, null = retirée, data:image… = nouvelle photo
+  const [photo, setPhoto] = useState(undefined);
+  const toast = useToast();
+  const preview = photo === undefined ? (m.photo ? `/api/files/${m.photo}` : null) : photo;
+  const onPhoto = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try { setPhoto(await compressImage(file, 1280)); } catch (err) { toast(err.message, 'danger'); }
+  };
   const setIng = (k, field, val) => setM({ ...m, ingredients: m.ingredients.map((x, j) => (j === k ? { ...x, [field]: val } : x)) });
   const { run, busy } = useSubmit(async (active) => {
     const body = {
@@ -56,6 +69,7 @@ function MealModal({ meal, onClose, onDone }) {
       tags: m.tagsText.split(',').map((t) => t.trim()).filter(Boolean),
       ingredients: m.ingredients.filter((i) => i.name && i.name.trim()).map((i) => ({ name: i.name.trim(), qty: i.qty === '' ? 0 : i.qty, unit: i.unit })),
     };
+    if (photo !== undefined) body.photo = photo;
     if (m.id) await put(`/admin/meals/${m.id}`, body); else await post('/admin/meals', body);
     onDone();
   }, { success: 'Plat enregistré' });
@@ -65,6 +79,20 @@ function MealModal({ meal, onClose, onDone }) {
       <Button variant="ghost" onClick={onClose}>Annuler</Button><Button loading={busy} onClick={() => run()}>Enregistrer</Button>
     </>}>
       <div className="stack">
+        <div className="field">
+          <span className="label">Photo du plat <span className="muted">(visible par le client et la cuisine)</span></span>
+          {preview ? (
+            <div className="meal-photo-edit">
+              <img src={preview} alt={`Photo du plat ${m.name || ''}`.trim()} />
+              <div className="meal-photo-actions">
+                <label className="btn btn-secondary btn-sm"><Icon name="camera" size={16} /> Changer la photo<input type="file" accept="image/*" className="sr-only" onChange={onPhoto} /></label>
+                <Button variant="ghost" size="sm" icon="x" onClick={() => setPhoto(null)}>Retirer</Button>
+              </div>
+            </div>
+          ) : (
+            <label className="upload"><Icon name="camera" /><span>Ajouter une photo du plat</span><input type="file" accept="image/*" onChange={onPhoto} /></label>
+          )}
+        </div>
         <div className="grid-2">
           <Field label="Nom du plat"><Input value={m.name} onChange={(e) => setM({ ...m, name: e.target.value })} autoFocus /></Field>
           <Field label="Type de repas"><Select options={SLOTS.map((s) => [s.key, s.label])} value={m.meal_type} onChange={(e) => setM({ ...m, meal_type: e.target.value })} /></Field>

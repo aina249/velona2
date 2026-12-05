@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api, post, put } from '../../lib/api';
 import { navigate } from '../../lib/router';
 import { useLoad, todayStr, addDays, fmtDay, fmtTime, APPT_STATUS, TZ } from '../../lib/util';
-import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Select, StatusBadge, Tabs, useSubmit } from '../../ui/kit';
+import { Async, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Select, StatusBadge, Tabs, useSubmit, askConfirm } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 
 const WEEKDAYS = [[1, 'Lundi'], [2, 'Mardi'], [3, 'Mercredi'], [4, 'Jeudi'], [5, 'Vendredi'], [6, 'Samedi'], [0, 'Dimanche']];
@@ -49,7 +49,7 @@ export default function Agenda() {
                             <Button size="sm" variant="ghost" icon="calendar" onClick={() => setMoving(a)}>Déplacer</Button>
                             <Button size="sm" variant="ghost" onClick={() => setStatus.run(a.id, 'termine')}>Terminé</Button>
                             <Button size="sm" variant="ghost" onClick={() => setStatus.run(a.id, 'absent')}>Absent</Button>
-                            <Button size="sm" variant="ghost" onClick={() => { if (confirm('Annuler ce rendez-vous ?')) setStatus.run(a.id, 'annule'); }}>Annuler</Button>
+                            <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm({ title: 'Annuler ce rendez-vous ?', message: `Le rendez-vous de ${a.first_name} ${a.last_name} sera annulé et le créneau libéré.`, confirmLabel: 'Annuler le rendez-vous', cancelLabel: 'Garder', danger: true })) setStatus.run(a.id, 'annule'); }}>Annuler</Button>
                           </div>
                         ) : null}
                       </li>

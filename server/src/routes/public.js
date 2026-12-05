@@ -5,6 +5,7 @@ const auth = require('../lib/auth');
 const oauth = require('../lib/oauth');
 const { getSettings } = require('../lib/domain');
 const { notify } = require('../lib/mailer');
+const assistant = require('../lib/assistant');
 
 // Décalage horaire (minutes) d'un fuseau à un instant donné
 function tzOffsetMin(tz, date) {
@@ -206,10 +207,33 @@ module.exports = (r) => {
     ]);
     // Horaires de consultation (Agenda) et délais de réservation (Paramètres) : affichés sur la page Contact
     return { cabinet: s.cabinet, prices: s.prices, payment: s.payment, delivery: s.delivery, hours,
+      assistant: assistant.isConfigured(), // assistant IA de la FAQ disponible (clé Gemini renseignée)
       booking: { min_notice_hours: s.agenda.min_notice_hours, change_notice_hours: s.agenda.change_notice_hours } };
   });
 
   r.get('/api/public/slots', async () => ({ slots: await availableSlots() }));
+
+  // Assistant IA de la FAQ. 503 = indisponible : le site répond alors avec la FAQ écrite à l'avance.
+  r.post('/api/public/assistant', async (req) => {
+    if (!assistant.isConfigured()) throw new HttpError(503, 'Assistant IA non configuré');
+    // Offre gratuite de Gemini limitée : quelques questions par visiteur et par quart d'heure
+    auth.rateLimit('assistant:' + auth.clientIp(req), 20, 15 * 60 * 1000);
+    const messages = req.body.messages;
+    if (!Array.isArray(messages) || !messages.length || messages.length > 30) throw new HttpError(400, 'Conversation invalide');
+    const last = messages[messages.length - 1];
+    if (!last || last.from !== 'me' || typeof last.text !== 'string' || !last.text.trim()) throw new HttpError(400, 'Question vide');
+    if (last.text.length > 500) throw new HttpError(400, 'Question trop longue (500 caractères maximum)');
+    const [s, hours] = await Promise.all([
+      getSettings(),
+      db.many(`SELECT weekday, to_char(start_time, 'HH24:MI') AS start_time, to_char(end_time, 'HH24:MI') AS end_time FROM availability ORDER BY weekday, start_time`),
+    ]);
+    try {
+      return { reply: await assistant.ask({ messages, settings: s, hours }) };
+    } catch (err) {
+      console.error('Assistant IA indisponible :', err.message); // jamais la clé ni la conversation
+      throw new HttpError(503, 'Assistant IA indisponible');
+    }
+  });
 };
 
 module.exports.availableSlots = availableSlots;

@@ -8,7 +8,7 @@ import {
   Link,
 } from "./lib/router";
 import { AuthProvider, useAuth, homeFor } from "./lib/auth";
-import { ToastProvider, Loading } from "./ui/kit";
+import { ToastProvider, ConfirmProvider, Loading } from "./ui/kit";
 import { applyTheme, useThemeSync } from "./lib/theme";
 import { startLive, stopLive } from "./lib/live";
 import { useUnread } from "./lib/unread";
@@ -313,7 +313,9 @@ if (rootEl) {
     <RouterProvider>
       <AuthProvider>
         <ToastProvider>
-          <Root />
+          <ConfirmProvider>
+            <Root />
+          </ConfirmProvider>
         </ToastProvider>
       </AuthProvider>
     </RouterProvider>

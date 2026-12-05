@@ -6,7 +6,7 @@ import {
   FORMULA_LABELS, FORMULA_DESC, INVOICE_STATUS, APPT_STATUS, PAY_METHODS,
 } from '../../lib/util';
 import {
-  Async, Avatar, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Progress, Select, StatusBadge, Tabs, Textarea, useSubmit, Notice, useToast, StepForm,
+  Async, Avatar, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Progress, Select, StatusBadge, Tabs, Textarea, useSubmit, Notice, useToast, StepForm, askConfirm,
 } from '../../ui/kit';
 import { LineChart } from '../../ui/chart';
 import { Icon } from '../../ui/icons';
@@ -155,6 +155,15 @@ function FicheTab({ d, reload }) {
   const [pwd, setPwd] = useState(null);
   const save = useSubmit(async () => { await put(`/admin/clients/${d.user.id}`, { ...u, profile: profilePayload(p), checkin_fields: fields }); reload(); }, { success: 'Fiche enregistrée' });
   const reset = useSubmit(async () => setPwd((await post(`/admin/clients/${d.user.id}/reset-password`)).temp_password));
+  const erase = useSubmit(async () => { await post(`/admin/clients/${d.user.id}/delete`); navigate('/cockpit/clients'); },
+    { success: `Le compte de ${d.user.first_name} ${d.user.last_name} a été supprimé` });
+  const askErase = async () => {
+    if (await askConfirm({
+      title: `Supprimer définitivement ${d.user.first_name} ${d.user.last_name} ?`,
+      message: 'Toutes ses données de suivi seront effacées : fiche, consultations, check-ins, photos, journal, menus, messages et rendez-vous. Seules ses factures sont conservées. Cette action est irréversible. Pour suspendre l\'accès sans rien effacer, utilisez plutôt « Désactiver le compte ».',
+      confirmLabel: 'Supprimer définitivement', danger: true,
+    })) erase.run();
+  };
   return (
     <StepForm
       steps={[
@@ -171,11 +180,18 @@ function FicheTab({ d, reload }) {
             <p className="hint">Ajoutez la glycémie pour un client diabétique, la tension pour un client hypertendu.</p>
           </div>
           <div className="row-actions mt">
-            <Button variant="ghost" size="sm" icon="settings" loading={reset.busy} onClick={() => { if (confirm('Générer un nouveau mot de passe temporaire ? Le client sera déconnecté.')) reset.run(); }}>Réinitialiser le mot de passe</Button>
+            <Button variant="ghost" size="sm" icon="settings" loading={reset.busy} onClick={async () => { if (await askConfirm({ title: 'Réinitialiser le mot de passe ?', message: 'Un mot de passe temporaire sera généré. Le client sera déconnecté de tous ses appareils et devra utiliser ce nouveau mot de passe.', confirmLabel: 'Réinitialiser', danger: true })) reset.run(); }}>Réinitialiser le mot de passe</Button>
             <Button variant="ghost" size="sm" onClick={() => setU({ ...u, active: !u.active })}>{u.active ? 'Désactiver le compte' : 'Réactiver le compte'}</Button>
             {!u.active ? <Badge tone="warn">Sera désactivé à l'enregistrement</Badge> : null}
           </div>
           {pwd ? <Notice icon="settings">Nouveau mot de passe temporaire : <strong className="mono">{pwd}</strong>. Transmettez-le au client.</Notice> : null}
+          <div className="danger-zone mt">
+            <div className="grow">
+              <strong>Supprimer le compte</strong>
+              <p className="muted small">Efface définitivement les données de suivi du client. Les factures sont conservées.</p>
+            </div>
+            <Button variant="danger" size="sm" icon="x" loading={erase.busy} onClick={askErase}>Supprimer définitivement</Button>
+          </div>
           </div>
         ) },
         ...profileSteps(p, setP, { hints: false }),
@@ -520,7 +536,7 @@ export function InvoiceTable({ invoices, onChange, onView, showClient }) {
                   {i.status === 'declaree' ? <><Button size="sm" variant="green" loading={confirmPay.busy} onClick={() => confirmPay.run(i)}>Confirmer</Button><Button size="sm" variant="ghost" onClick={() => reject.run(i)}>Rejeter</Button></> : null}
                   {i.status === 'en_attente' ? <Button size="sm" variant="secondary" onClick={() => setPaying(i)}>Encaisser</Button> : null}
                   <Button size="sm" variant="ghost" icon="print" aria-label="Voir" onClick={() => onView(i)} />
-                  {i.status !== 'payee' && i.status !== 'annulee' ? <Button size="sm" variant="ghost" icon="x" aria-label="Annuler la facture" onClick={() => { if (confirm(`Annuler la facture ${i.number} ?`)) cancel.run(i); }} /> : null}
+                  {i.status !== 'payee' && i.status !== 'annulee' ? <Button size="sm" variant="ghost" icon="x" aria-label="Annuler la facture" onClick={async () => { if (await askConfirm({ title: `Annuler la facture ${i.number} ?`, message: `La facture de ${mga(i.amount_mga)} ne sera plus due. Cette action est définitive.`, confirmLabel: 'Annuler la facture', cancelLabel: 'Garder', danger: true })) cancel.run(i); }} /> : null}
                 </div>
               </td>
             </tr>

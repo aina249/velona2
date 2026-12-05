@@ -3,7 +3,7 @@ import { post, put } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useRoute, navigate, Link } from '../../lib/router';
 import { useLoad, todayStr, addDays, mondayOf, fmtDay, fmtShort, DAYS, slotLabel, ORDER_STATUS, FORMULA_LABELS, num } from '../../lib/util';
-import { Async, Badge, Button, Card, Empty, Field, Input, Modal, StatusBadge, Tabs, Textarea, useSubmit, Notice } from '../../ui/kit';
+import { Async, Badge, Button, Card, Empty, Field, Input, Modal, StatusBadge, Tabs, Textarea, useSubmit, useToast, Notice } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import { RouteMap, hasCoords, directionsUrl } from '../../ui/map';
 
@@ -84,7 +84,12 @@ function Production({ date }) {
 function OrderList({ orders, reload, delivery }) {
   const [incident, setIncident] = useState(null);
   const [mapFor, setMapFor] = useState(null);
-  const setStatus = useSubmit(async (o, status) => { await put(`/kitchen/orders/${o.id}`, { status }); reload(); });
+  const toast = useToast();
+  const setStatus = useSubmit(async (o, status) => {
+    await put(`/kitchen/orders/${o.id}`, { status });
+    toast(`${o.first_name} ${o.last_name} : ${ORDER_STATUS[status] ? ORDER_STATUS[status][0].toLowerCase() : status}`);
+    reload();
+  });
   return (
     <>
       <ul className="list">

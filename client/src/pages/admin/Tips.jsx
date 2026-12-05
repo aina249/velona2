@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { api, post, put } from '../../lib/api';
 import { useLoad, fmtDate } from '../../lib/util';
-import { Async, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Textarea, useSubmit, Notice } from '../../ui/kit';
+import { Async, Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Pills, Textarea, useSubmit, Notice, askConfirm } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import { TIP_CATEGORIES, TipBody } from '../client/Conseils';
 
@@ -52,7 +52,7 @@ function TipModal({ tip, onClose, onDone }) {
   return (
     <Modal wide title={tip.id ? 'Modifier la fiche' : 'Nouvelle fiche'} onClose={onClose}
       footer={<>
-        {tip.id ? <Button variant="ghost" loading={remove.busy} onClick={() => { if (confirm('Supprimer définitivement cette fiche ?')) remove.run(); }}>Supprimer</Button> : null}
+        {tip.id ? <Button variant="ghost" loading={remove.busy} onClick={async () => { if (await askConfirm({ title: 'Supprimer cette fiche ?', message: `« ${f.title || 'Sans titre'} » ne sera plus visible par les clients. Cette action est définitive.`, confirmLabel: 'Supprimer', danger: true })) remove.run(); }}>Supprimer</Button> : null}
         <span className="grow" />
         <Button variant="ghost" onClick={() => setPreview(!preview)}>{preview ? 'Modifier' : 'Aperçu'}</Button>
         <Button variant="secondary" loading={save.busy} onClick={() => save.run(false)}>{f.published ? 'Dépublier' : 'Enregistrer le brouillon'}</Button>

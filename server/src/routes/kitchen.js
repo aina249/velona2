@@ -82,11 +82,15 @@ module.exports = (r) => {
   });
 
   // Fichiers privés (photos de check-in et de messagerie, donc données de santé) :
-  // le client voit les siennes, Annick voit tout. La cuisine n'en a pas besoin et n'y a pas accès.
-  r.get('/api/files/:name', requireAuth('client', 'admin'), async (req, res) => {
+  // le client voit les siennes, Annick voit tout. La cuisine n'y a pas accès.
+  // Les photos des plats de la bibliothèque, elles, sont visibles par tous les comptes.
+  r.get('/api/files/:name', requireAuth('client', 'admin', 'kitchen'), async (req, res) => {
     const name = req.params.name;
     if (!/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(name)) throw new HttpError(404, 'Fichier introuvable');
-    if (req.user.role === 'client') {
+    const mealPhoto = req.user.role !== 'admin' && await db.one('SELECT 1 FROM meals WHERE photo = $1 LIMIT 1', [name]);
+    if (mealPhoto) { /* photo d'un plat : visible par tous */ } else if (req.user.role === 'kitchen') {
+      throw new HttpError(403, 'Accès réservé');
+    } else if (req.user.role === 'client') {
       const own = await db.one(`SELECT 1 FROM checkins WHERE photo = $1 AND client_id = $2 UNION ALL SELECT 1 FROM messages WHERE photo = $1 AND client_id = $2 UNION ALL SELECT 1 FROM meal_logs WHERE photo = $1 AND client_id = $2 LIMIT 1`, [name, req.user.id]);
       if (!own) throw new HttpError(404, 'Fichier introuvable');
     }

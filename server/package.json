@@ -18,6 +18,7 @@
     "test:push": "node test/push.test.js",
     "test:pdf": "node test/pdf.test.js",
     "test:domain": "node test/domain.test.js",
+    "test:assistant": "node test/assistant.test.js",
     "push:keys": "node src/lib/push.js --keys"
   },
   "optionalDependencies": {

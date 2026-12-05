@@ -26,6 +26,38 @@ function removePhoto(name) {
   if (name && /^[a-f0-9]{32}\.(jpg|png|webp)$/.test(name)) fs.rm(path.join(config.uploadsDir, name), { force: true }, () => {});
 }
 
+// Effacement définitif d'un compte client (droit à l'effacement), utilisé par le client lui-même
+// et par Annick. Les données de santé et de suivi sont supprimées ; seules les factures restent,
+// rattachées au nom du client (obligation comptable). Le compte devient inutilisable.
+async function eraseClient(id) {
+  const { photos, rooms } = await db.tx(async (t) => {
+    const files = await t.many(`SELECT photo FROM checkins WHERE client_id = $1 AND photo IS NOT NULL
+      UNION SELECT photo FROM messages WHERE client_id = $1 AND photo IS NOT NULL
+      UNION SELECT photo FROM meal_logs WHERE client_id = $1 AND photo IS NOT NULL`, [id]);
+    const videoRooms = await t.many(`SELECT video_room FROM appointments WHERE client_id = $1 AND video_room IS NOT NULL`, [id]);
+    for (const table of ['checkins', 'meal_logs', 'meal_ratings', 'waitlist', 'client_habits', 'client_achievements', 'consultations', 'programs', 'menu_plans', 'meal_subscriptions', 'meal_orders', 'messages', 'appointments']) {
+      await t.query(`DELETE FROM ${table} WHERE client_id = $1`, [id]);
+    }
+    for (const table of ['vitality_tests', 'push_subscriptions', 'oauth_identities', 'password_resets', 'sessions', 'client_profiles']) {
+      await t.query(`DELETE FROM ${table} WHERE user_id = $1`, [id]);
+    }
+    // Compte rendu inutilisable : plus d'e-mail, de téléphone ni de mot de passe valable.
+    // Le nom reste, pour les factures conservées.
+    await t.query(`UPDATE users SET email = $2, phone = NULL, password_hash = 'supprime', active = false, must_change_password = false WHERE id = $1`,
+      [id, `supprime-${id}@${ERASED_DOMAIN}`]);
+    return { photos: files.map((f) => f.photo), rooms: videoRooms.map((r0) => r0.video_room) };
+  });
+  for (const name of photos) removePhoto(name);
+  for (const room of rooms) video.deleteRoom(room);
+  events.disconnectUser(id);
+}
+const ERASED_DOMAIN = 'compte-supprime.invalid';
+
+// Factures encore dues : on les règle ou on les annule avant d'effacer un compte
+async function unpaidInvoices(id) {
+  return (await db.one(`SELECT count(*)::int AS n FROM invoices WHERE client_id = $1 AND status IN ('en_attente', 'declaree')`, [id])).n;
+}
+
 const SKIP_NOTICE_DAYS = 2; // une livraison se saute jusqu'à l'avant-veille
 
 // Ce que le client peut faire sur une livraison
@@ -151,7 +183,7 @@ async function menuWithMeals(clientId, weekStart) {
   const plan = await db.one('SELECT * FROM menu_plans WHERE client_id = $1 AND week_start = $2', [clientId, weekStart]);
   if (!plan) return { week_start: weekStart, items: [], note: null };
   const ids = [...new Set(plan.items.map((i) => i.meal_id).filter(Boolean))];
-  const meals = ids.length ? await db.many('SELECT id, name, description, meal_type, tags FROM meals WHERE id = ANY($1::int[])', [ids]) : [];
+  const meals = ids.length ? await db.many('SELECT id, name, description, meal_type, tags, photo FROM meals WHERE id = ANY($1::int[])', [ids]) : [];
   const byId = new Map(meals.map((m) => [m.id, m]));
   return { week_start: weekStart, note: plan.note, items: plan.items.map((i) => ({ ...i, meal: byId.get(i.meal_id) || null })) };
 }
@@ -692,30 +724,10 @@ module.exports = (r) => {
     if (req.body.confirm !== 'SUPPRIMER') throw new HttpError(400, 'Tapez SUPPRIMER pour confirmer', { field: 'confirmation' });
     const u = await db.one('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
     if (!verifyPassword(password, u.password_hash)) throw new HttpError(400, 'Mot de passe incorrect', { field: 'mot de passe' });
-    const unpaid = await db.one(`SELECT count(*)::int AS n FROM invoices WHERE client_id = $1 AND status IN ('en_attente', 'declaree')`, [req.user.id]);
-    if (unpaid.n) throw new HttpError(400, 'Une facture est encore en attente de règlement. Réglez-la ou écrivez à Annick avant de supprimer votre compte.');
+    if (await unpaidInvoices(req.user.id)) throw new HttpError(400, 'Une facture est encore en attente de règlement. Réglez-la ou écrivez à Annick avant de supprimer votre compte.');
 
     const id = req.user.id;
-    const { photos, rooms } = await db.tx(async (t) => {
-      const files = await t.many(`SELECT photo FROM checkins WHERE client_id = $1 AND photo IS NOT NULL
-        UNION SELECT photo FROM messages WHERE client_id = $1 AND photo IS NOT NULL
-        UNION SELECT photo FROM meal_logs WHERE client_id = $1 AND photo IS NOT NULL`, [id]);
-      const videoRooms = await t.many(`SELECT video_room FROM appointments WHERE client_id = $1 AND video_room IS NOT NULL`, [id]);
-      for (const table of ['checkins', 'meal_logs', 'meal_ratings', 'waitlist', 'client_habits', 'client_achievements', 'consultations', 'programs', 'menu_plans', 'meal_subscriptions', 'meal_orders', 'messages', 'appointments']) {
-        await t.query(`DELETE FROM ${table} WHERE client_id = $1`, [id]);
-      }
-      for (const table of ['vitality_tests', 'push_subscriptions', 'oauth_identities', 'password_resets', 'sessions', 'client_profiles']) {
-        await t.query(`DELETE FROM ${table} WHERE user_id = $1`, [id]);
-      }
-      // Compte rendu inutilisable : plus d'e-mail, de téléphone ni de mot de passe valable.
-      // Le nom reste, pour les factures conservées.
-      await t.query(`UPDATE users SET email = $2, phone = NULL, password_hash = 'supprime', active = false, must_change_password = false WHERE id = $1`,
-        [id, `supprime-${id}@compte-supprime.invalid`]);
-      return { photos: files.map((f) => f.photo), rooms: videoRooms.map((r0) => r0.video_room) };
-    });
-    for (const name of photos) removePhoto(name);
-    for (const room of rooms) video.deleteRoom(room);
-    events.disconnectUser(id);
+    await eraseClient(id);
     const who = `${req.user.first_name} ${req.user.last_name}`.trim();
     pushRole('admin', { title: 'Compte supprimé', body: `${who} a supprimé son compte`, url: '/cockpit/clients', tag: `compte-${id}` });
     await notifyAdmins('Un client a supprimé son compte', `${who} a supprimé son compte Vélona. Ses données de suivi ont été effacées ; ses factures sont conservées.`);
@@ -733,3 +745,6 @@ module.exports.cleanProfile = cleanProfile;
 module.exports.updateProfile = updateProfile;
 module.exports.progress = progress;
 module.exports.menuWithMeals = menuWithMeals;
+module.exports.eraseClient = eraseClient;
+module.exports.unpaidInvoices = unpaidInvoices;
+module.exports.ERASED_DOMAIN = ERASED_DOMAIN;

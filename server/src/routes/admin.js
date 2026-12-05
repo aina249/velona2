@@ -3,7 +3,7 @@ const { db, v, hashPassword, tempPassword, todayLocal, mondayOf, addDays } = req
 const { HttpError } = require('../lib/http');
 const { requireAuth } = require('../lib/auth');
 const { getSettings, saveSettings, computeAlerts, createInvoice, savePhoto, FORMULAS, SLOT_LABELS } = require('../lib/domain');
-const { cleanProfile, updateProfile, progress, menuWithMeals } = require('./client');
+const { cleanProfile, updateProfile, progress, menuWithMeals, eraseClient, unpaidInvoices, ERASED_DOMAIN } = require('./client');
 const { notify } = require('../lib/mailer');
 const video = require('../lib/video');
 const { push } = require('../lib/push');
@@ -107,8 +107,8 @@ module.exports = (r) => {
         LEFT JOIN client_profiles cp ON cp.user_id = u.id
         LEFT JOIN LATERAL (SELECT * FROM programs WHERE client_id = u.id AND status = 'actif' ORDER BY start_date DESC LIMIT 1) p ON true
         LEFT JOIN meal_subscriptions ms ON ms.client_id = u.id
-       WHERE u.role = 'client' AND ($1::text IS NULL OR (u.first_name || ' ' || u.last_name || ' ' || u.email || ' ' || coalesce(u.phone, '')) ILIKE '%' || $1 || '%')
-       ORDER BY u.active DESC, u.last_name, u.first_name`, [q]);
+       WHERE u.role = 'client' AND u.email NOT LIKE '%@' || $2::text AND ($1::text IS NULL OR (u.first_name || ' ' || u.last_name || ' ' || u.email || ' ' || coalesce(u.phone, '')) ILIKE '%' || $1 || '%')
+       ORDER BY u.active DESC, u.last_name, u.first_name`, [q, ERASED_DOMAIN]);
     return {
       clients: rows.map((c) => {
         const days = c.last_checkin ? Math.floor((Date.now() - new Date(c.last_checkin).getTime()) / 86400000) : null;
@@ -285,6 +285,17 @@ module.exports = (r) => {
     return row;
   });
 
+  // Suppression définitive d'un client par Annick (compte créé par erreur, demande reçue par téléphone…).
+  // Même effacement que lorsque le client supprime lui-même son compte ; les factures sont gardées.
+  r.post('/api/admin/clients/:id/delete', admin, async (req) => {
+    const id = v.id(req.params.id);
+    const u = await db.one(`SELECT first_name, last_name, email FROM users WHERE id = $1 AND role = 'client'`, [id]);
+    if (!u || u.email.endsWith('@' + ERASED_DOMAIN)) throw new HttpError(404, 'Client introuvable');
+    if (await unpaidInvoices(id)) throw new HttpError(400, 'Une facture de ce client est encore en attente. Encaissez-la ou annulez-la avant de supprimer le compte.');
+    await eraseClient(id);
+    return { ok: true, name: fullName(u) };
+  });
+
   // ---------- Bibliothèque de repas ----------
   function cleanMeal(b) {
     const ingredients = Array.isArray(b.ingredients) ? b.ingredients.slice(0, 40).map((i, k) => ({
@@ -307,13 +318,18 @@ module.exports = (r) => {
     ORDER BY m.active DESC, m.meal_type, m.name`) }));
   r.post('/api/admin/meals', admin, async (req) => {
     const m = cleanMeal(req.body);
-    return db.one(`INSERT INTO meals (name, description, meal_type, tags, profiles, ingredients, active) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [m.name, m.description, m.meal_type, m.tags, m.profiles, JSON.stringify(m.ingredients), m.active]);
+    const photo = savePhoto(req.body.photo);
+    return db.one(`INSERT INTO meals (name, description, meal_type, tags, profiles, ingredients, active, photo) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [m.name, m.description, m.meal_type, m.tags, m.profiles, JSON.stringify(m.ingredients), m.active, photo]);
   });
   r.put('/api/admin/meals/:id', admin, async (req) => {
     const m = cleanMeal(req.body);
-    const row = await db.one(`UPDATE meals SET name = $1, description = $2, meal_type = $3, tags = $4, profiles = $5, ingredients = $6, active = $7 WHERE id = $8 RETURNING *`,
-      [m.name, m.description, m.meal_type, m.tags, m.profiles, JSON.stringify(m.ingredients), m.active, v.id(req.params.id)]);
+    // photo absente : on garde l'ancienne ; null : on la retire ; image : on la remplace
+    const change = req.body.photo !== undefined;
+    const photo = change ? savePhoto(req.body.photo) : null;
+    const row = await db.one(`UPDATE meals SET name = $1, description = $2, meal_type = $3, tags = $4, profiles = $5, ingredients = $6, active = $7,
+      photo = CASE WHEN $9 THEN $10 ELSE photo END WHERE id = $8 RETURNING *`,
+      [m.name, m.description, m.meal_type, m.tags, m.profiles, JSON.stringify(m.ingredients), m.active, v.id(req.params.id), change, photo]);
     if (!row) throw new HttpError(404, 'Repas introuvable');
     return row;
   });

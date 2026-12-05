@@ -220,6 +220,39 @@ la fin prévue ; elle est supprimée si le rendez-vous est annulé. Aucun
 enregistrement n'est fait. La clé API reste sur le serveur. Sans ces variables,
 la page visio affiche « La visio n'est pas encore configurée ».
 
+### Assistant IA de la FAQ (Google Gemini)
+
+La page **FAQ & contact** propose un assistant de conversation. Avec une clé
+Gemini, il répond grâce à l'IA de Google ; sans clé, il répond avec la FAQ
+écrite à l'avance (`client/src/lib/faqBot.js`). La page fonctionne donc dans
+les deux cas.
+
+1. Créez une clé gratuite sur [Google AI Studio](https://aistudio.google.com/apikey)
+   (compte Google, sans carte bancaire pour l'offre gratuite).
+2. Ajoutez-la dans `server/.env` :
+
+   ```text
+   GEMINI_API_KEY=…
+   # facultatif, modèle utilisé (par défaut : gemini-flash-latest)
+   GEMINI_MODEL=gemini-flash-latest
+   ```
+
+3. Redémarrez le serveur. Le sous-titre de l'assistant devient « Assistant IA ».
+
+Fonctionnement : le navigateur envoie la conversation à `/api/public/assistant` ;
+le serveur ajoute les consignes et les informations publiques du cabinet
+(horaires, livraison, tarifs publiés, programmes), puis interroge Gemini. La clé
+ne quitte jamais le serveur. L'IA a pour consigne de ne rien inventer, de ne
+donner aucun avis médical et de renvoyer vers Annick sur WhatsApp quand elle ne
+sait pas. Chaque visiteur est limité à 20 questions par quart d'heure. Si Google
+ne répond pas (panne, quota gratuit atteint), l'assistant passe automatiquement
+sur la FAQ écrite.
+
+À savoir : avec l'offre gratuite, Google peut utiliser les conversations pour
+améliorer ses produits. Un message sous l'assistant demande donc aux visiteurs
+de ne partager aucune information personnelle ou de santé. Pour un usage réel
+avec des clients, passez à l'offre payante (conversations non réutilisées).
+
 ---
 
 ## 3. Sauvegardes (à mettre en place dès le premier client)
@@ -293,12 +326,13 @@ Puis :
 cd server
 npm test        # prépare la base de test (migrations + démo), lance un serveur de test sur le port 3101
                 # (sans e-mail réel ni visio Daily), puis exécute toutes les suites :
-                #  - 65 tests de bout en bout : sécurité, mots de passe, chevauchements de rendez-vous, paramètres, inscription, export et suppression du compte, journal des repas, livraison sautée,
+                #  - 68 tests de bout en bout : sécurité, mots de passe, chevauchements de rendez-vous, paramètres, inscription, export et suppression du compte, journal des repas, livraison sautée,
                 #    fiches conseils, liste d'attente, notes des plats, mot de passe oublié, push, messagerie temps réel,
                 #    check-in, rendez-vous (report, limite de réservations, fichier agenda), formule repas validée
                 #    par Annick, notifications au client, PDF, visio, factures, menus, cuisine
                 #  - 11 tests de la visio Daily, 5 du push (vecteur officiel RFC 8291), 7 des PDF,
-                #    5 des règles métier (jours de livraison, quantités de la liste de courses)
+                #    5 des règles métier (jours de livraison, quantités de la liste de courses),
+                #    6 de l'assistant IA (sans appel réel à Google : réponses simulées)
 ```
 
 `npm test` refuse de démarrer si `TEST_DATABASE_URL` est absent ou désigne la même base que

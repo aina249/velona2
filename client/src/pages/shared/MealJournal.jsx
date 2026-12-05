@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { fmtDay, fmtTime, slotLabel, SLOTS } from '../../lib/util';
-import { Button, Card, Empty, Textarea } from '../../ui/kit';
+import { Button, Card, Empty, Textarea, askConfirm } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 
 // Journal des repas regroupé par jour. Partagé : client (suppression) et cockpit (commentaire).
@@ -58,7 +58,7 @@ export default function MealJournal({ logs, onDelete, onComment, busy, practitio
                 </div>
                 {onDelete ? (
                   <button type="button" className="icon-btn" aria-label={`Supprimer le ${slotLabel(l.slot).toLowerCase()} du ${fmtDay(day)}`}
-                    onClick={() => { if (confirm('Supprimer ce repas du journal ?')) onDelete(l); }}>
+                    onClick={async () => { if (await askConfirm({ title: 'Supprimer ce repas ?', message: 'Le repas et sa photo seront retirés de votre journal.', confirmLabel: 'Supprimer', danger: true })) onDelete(l); }}>
                     <Icon name="x" size={18} />
                   </button>
                 ) : null}

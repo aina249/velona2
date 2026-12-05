@@ -114,6 +114,7 @@ function TodayMeals({ today }) {
           {today.items.map((m) => (
             <li key={m.slot}>
               <span className={`dash-slot slot-${m.slot}`}>{m.slot_label}</span>
+              {m.photo ? <img className="dash-meal-photo" src={`/api/files/${m.photo}`} alt="" loading="lazy" /> : null}
               <div className="grow"><strong>{m.name}</strong>{m.delivered ? <span className="muted small"><Icon name="bike" size={14} /> Livré par Vélona</span> : m.description ? <span className="muted small">{m.description}</span> : null}</div>
               {m.logged
                 ? <span className="dash-state is-done"><Icon name="check" size={14} /> Noté</span>

@@ -280,10 +280,26 @@ async function test(name, fn) {
     const r = await admin('POST', '/api/admin/meals', { name: 'Test plat', meal_type: 'diner', ingredients: [{ name: 'riz', qty: 70, unit: 'g' }] });
     assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.strictEqual(r.data.ingredients[0].qty, 70);
   });
+  let mealPhoto;
+  await test('Bibliothèque de repas : photo du plat', async () => {
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const r = await admin('POST', '/api/admin/meals', { name: 'Plat en photo', meal_type: 'diner', photo: png });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.data)); assert.match(r.data.photo, /^[a-f0-9]{32}\.png$/);
+    mealPhoto = r.data.photo;
+    const keep = await admin('PUT', `/api/admin/meals/${r.data.id}`, { name: 'Plat en photo', meal_type: 'diner' });
+    assert.strictEqual(keep.data.photo, mealPhoto, 'sans champ photo, la photo est conservée');
+    assert.strictEqual((await client('GET', '/api/files/' + mealPhoto)).status, 200, 'le client voit la photo du plat');
+    const bad = await admin('PUT', `/api/admin/meals/${r.data.id}`, { name: 'Plat en photo', meal_type: 'diner', photo: 'data:image/png;base64,' + Buffer.from('<script>').toString('base64') });
+    assert.strictEqual(bad.status, 400, 'fichier qui n\'est pas une image refusé');
+    const removed = await admin('PUT', `/api/admin/meals/${r.data.id}`, { name: 'Plat en photo', meal_type: 'diner', photo: null });
+    assert.strictEqual(removed.data.photo, null, 'photo retirée');
+    mealPhoto = (await admin('PUT', `/api/admin/meals/${r.data.id}`, { name: 'Plat en photo', meal_type: 'diner', photo: png })).data.photo;
+  });
   await test('Cuisine : génération, production, courses', async () => {
     const k = await kitchen('POST', '/api/auth/login', KITCHEN); assert.strictEqual(k.status, 200);
     const photo = await kitchen('GET', '/api/files/' + photoName); assert.strictEqual(photo.status, 403, 'photos de santé inaccessibles à la cuisine');
     assert.strictEqual((await admin('GET', '/api/files/' + photoName)).status, 200, 'Annick voit la photo');
+    assert.strictEqual((await kitchen('GET', '/api/files/' + mealPhoto)).status, 200, 'la cuisine voit la photo des plats');
     const week = (await client('GET', '/api/me/next-weeks')).data.weeks[1];
     const g = await kitchen('POST', '/api/kitchen/generate', { week_start: week }); assert.strictEqual(g.status, 200, JSON.stringify(g.data));
     const o = await kitchen('GET', `/api/kitchen/orders?from=${week}&to=${week}`);
@@ -725,6 +741,11 @@ async function test(name, fn) {
   await test('Injection SQL dans la recherche sans effet', async () => {
     const r = await admin('GET', "/api/admin/clients?q=" + encodeURIComponent("' OR 1=1 --")); assert.strictEqual(r.status, 200); assert.strictEqual(r.data.clients.length, 0);
   });
+  await test('Assistant IA de la FAQ : sans clé Gemini, indisponible (le site utilise la FAQ écrite)', async () => {
+    assert.strictEqual((await anon('GET', '/api/public/settings')).data.assistant, false);
+    const r = await anon('POST', '/api/public/assistant', { messages: [{ from: 'me', text: 'Bonjour' }] });
+    assert.strictEqual(r.status, 503);
+  });
   await test('Coordonnées publiques : une seule source (Paramètres), aucune adresse personnelle par défaut', async () => {
     const before = (await anon('GET', '/api/public/settings')).data.cabinet;
     const r = await admin('PUT', '/api/admin/settings', { cabinet: { email: 'contact-test@velona.test', whatsapp: '+261 34 00 000 00' } }); assert.strictEqual(r.status, 200);
@@ -764,6 +785,35 @@ async function test(name, fn) {
     assert.strictEqual((await admin('GET', '/api/files/' + meal.data.photo)).status, 404, 'photo du journal effacée');
     assert.strictEqual((await admin('GET', `/api/admin/clients/${goneId}/meal-logs`)).data.logs.length, 0, 'journal effacé');
     assert.strictEqual((await admin('GET', `/api/admin/clients/${goneId}/messages`)).data.messages.length, 0, 'messages effacés');
+  });
+  await test('Suppression d’un client par Annick : factures en attente d’abord, données effacées, retiré de la liste', async () => {
+    const other = agent(); const email = `parannick${Date.now()}@velona.test`;
+    // Compte créé par Annick (cas typique d'un compte créé par erreur)
+    const created = await admin('POST', '/api/admin/clients', { first_name: 'Parannick', last_name: 'Effacé', email, phone: '034' });
+    assert.strictEqual(created.status, 200, JSON.stringify(created.data));
+    const id = created.data.id;
+    assert.strictEqual((await other('POST', '/api/auth/login', { email, password: created.data.temp_password })).status, 200);
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const ck = await other('POST', '/api/me/checkins', { weight: 70, photo: png });
+    const inv = await admin('POST', '/api/admin/invoices', { client_id: id, items: [{ label: 'Bilan', amount_mga: 50000 }] });
+    assert.strictEqual((await other('POST', `/api/admin/clients/${id}/delete`)).status, 403, 'un client ne peut pas utiliser la route d’Annick');
+    const unpaid = await admin('POST', `/api/admin/clients/${id}/delete`); assert.strictEqual(unpaid.status, 400, 'facture en attente');
+    await admin('POST', `/api/admin/invoices/${inv.data.id}/cancel`);
+    const ok = await admin('POST', `/api/admin/clients/${id}/delete`); assert.strictEqual(ok.status, 200, JSON.stringify(ok.data));
+    assert.strictEqual((await other('GET', '/api/auth/me')).data.user, null, 'client déconnecté');
+    assert.strictEqual((await anon('POST', '/api/auth/login', { email, password: created.data.temp_password })).status, 401, 'connexion impossible');
+    const d = await admin('GET', '/api/admin/clients/' + id);
+    assert.strictEqual(d.data.checkins.length, 0); assert.strictEqual(d.data.profile, null); assert.strictEqual(d.data.invoices.length, 1, 'facture conservée');
+    const list = (await admin('GET', '/api/admin/clients')).data.clients;
+    assert.ok(!list.some((c) => c.id === id), 'retiré de la liste des clients');
+    assert.ok(list.length > 0, 'les autres clients restent listés');
+    let photoStatus;
+    for (let i = 0; i < 10 && photoStatus !== 404; i++) {
+      photoStatus = (await admin('GET', '/api/files/' + ck.data.photo)).status;
+      if (photoStatus !== 404) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.strictEqual(photoStatus, 404, 'photo effacée du disque');
+    assert.strictEqual((await admin('POST', `/api/admin/clients/${id}/delete`)).status, 404, 'déjà supprimé');
   });
   await test('Déconnexion', async () => {
     await admin('POST', '/api/auth/logout'); const r = await admin('GET', '/api/admin/dashboard'); assert.strictEqual(r.status, 401);

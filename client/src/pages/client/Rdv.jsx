@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { api, post, put } from '../../lib/api';
 import { useRoute } from '../../lib/router';
 import { useLoad, fmtDateTime, fmtDate, APPT_STATUS } from '../../lib/util';
-import { Async, Button, ButtonLink, Card, Empty, Field, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice } from '../../ui/kit';
+import { Async, Button, ButtonLink, Card, Empty, Field, Modal, PageHeader, Pills, StatusBadge, Textarea, useSubmit, Notice, askConfirm } from '../../ui/kit';
 import { Icon } from '../../ui/icons';
 import AgendaCalendar from './Calendar';
 
@@ -144,7 +144,7 @@ export default function Rdv() {
                           {a.format === 'visio' ? <ButtonLink to={`/app/visio/${a.id}`} size="sm" icon="video">Rejoindre</ButtonLink> : null}
                           <Button variant="secondary" size="sm" icon="edit" onClick={() => setAsking(a)}>{a.client_note ? 'Mes questions' : 'Préparer mes questions'}</Button>
                           {a.can_reschedule ? <Button variant="secondary" size="sm" onClick={() => setMoving(a)}>Déplacer</Button> : null}
-                          {a.can_cancel ? <Button variant="ghost" size="sm" loading={cancel.busy} onClick={() => { if (confirm('Annuler ce rendez-vous ?')) cancel.run(a.id); }}>Annuler</Button> : null}
+                          {a.can_cancel ? <Button variant="ghost" size="sm" loading={cancel.busy} onClick={async () => { if (await askConfirm({ title: 'Annuler ce rendez-vous ?', message: 'Annick sera prévenue et le créneau sera libéré. Vous pourrez en réserver un autre.', confirmLabel: 'Annuler le rendez-vous', cancelLabel: 'Garder', danger: true })) cancel.run(a.id); }}>Annuler</Button> : null}
                           {!a.can_cancel ? <ButtonLink to="/app/messages" variant="ghost" size="sm" icon="message">Écrire</ButtonLink> : null}                        </div>
                       </li>
                     ))}

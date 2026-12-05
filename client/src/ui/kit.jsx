@@ -580,8 +580,15 @@ export function Async({ state, children, label }) {
  *   wide?: boolean
  * }} props
  */
+// Fenêtres ouvertes en même temps (ex. confirmation par-dessus un formulaire)
+let openModals = 0;
+
 export function Modal({ title, onClose, children, footer, wide }) {
   const ref = useRef(null);
+  // onClose change à chaque rendu du parent : on garde la dernière version sans relancer
+  // l'effet ci-dessous (sinon le focus repartirait au premier bouton à chaque rendu)
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     const previousElement = document.activeElement;
@@ -597,7 +604,7 @@ export function Modal({ title, onClose, children, footer, wide }) {
       );
 
     const initialFocus =
-      element.querySelector("[autofocus]") ||
+      element.querySelector("[autofocus], [data-autofocus]") ||
       getFocusableElements()[0] ||
       element;
 
@@ -607,8 +614,12 @@ export function Modal({ title, onClose, children, footer, wide }) {
      * @param {KeyboardEvent} event
      */
     const handleKeyDown = (event) => {
+      // Seule la fenêtre du dessus réagit au clavier
+      const backdrops = document.querySelectorAll(".modal-backdrop");
+      if (backdrops[backdrops.length - 1] !== element.parentElement) return;
+
       if (event.key === "Escape") {
-        onClose();
+        closeRef.current();
         return;
       }
 
@@ -631,17 +642,19 @@ export function Modal({ title, onClose, children, footer, wide }) {
     };
 
     document.addEventListener("keydown", handleKeyDown);
+    openModals += 1;
     document.body.classList.add("no-scroll");
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.classList.remove("no-scroll");
+      openModals -= 1;
+      if (!openModals) document.body.classList.remove("no-scroll");
 
       if (previousElement instanceof HTMLElement) {
         previousElement.focus();
       }
     };
-  }, [onClose]);
+  }, []);
 
   /**
    * @param {import("react").MouseEvent<HTMLDivElement>} event
@@ -680,6 +693,55 @@ export function Modal({ title, onClose, children, footer, wide }) {
         {footer ? <footer className="modal-foot">{footer}</footer> : null}
       </div>
     </div>
+  );
+}
+
+// ---------- Confirmation avant une action ----------
+// Remplace la fenêtre grise du navigateur (confirm) par une fenêtre Vélona.
+// Utilisation : if (await askConfirm({ title, message, confirmLabel, danger: true })) { … }
+// La réponse est false si la personne ferme la fenêtre (Échap, croix, clic à côté, « Retour »).
+
+/** @type {((options: any) => Promise<boolean>) | null} */
+let openConfirm = null;
+
+/**
+ * @param {{title: string, message?: ReactNode, confirmLabel?: string, cancelLabel?: string, danger?: boolean}} options
+ * @returns {Promise<boolean>}
+ */
+export function askConfirm(options) {
+  if (!openConfirm) return Promise.resolve(window.confirm(options.title));
+  return openConfirm(options);
+}
+
+export function ConfirmProvider({ children }) {
+  const [ask, setAsk] = useState(/** @type {any} */ (null));
+
+  useEffect(() => {
+    openConfirm = (options) => new Promise((resolve) => setAsk({ ...options, resolve }));
+    return () => { openConfirm = null; };
+  }, []);
+
+  const answer = (value) => {
+    if (ask) ask.resolve(value);
+    setAsk(null);
+  };
+  const close = React.useCallback(() => answer(false), [ask]);
+
+  return (
+    <>
+      {children}
+      {ask ? (
+        <Modal title={ask.title} onClose={close} footer={<>
+          <Button variant="ghost" data-autofocus onClick={close}>{ask.cancelLabel || 'Retour'}</Button>
+          <Button variant={ask.danger ? 'danger-solid' : 'primary'} onClick={() => answer(true)}>{ask.confirmLabel || 'Confirmer'}</Button>
+        </>}>
+          <div className="confirm-body">
+            {ask.danger ? <span className="confirm-icon" aria-hidden="true"><Icon name="alert" size={22} /></span> : null}
+            <div>{ask.message ? <p>{ask.message}</p> : null}</div>
+          </div>
+        </Modal>
+      ) : null}
+    </>
   );
 }
 

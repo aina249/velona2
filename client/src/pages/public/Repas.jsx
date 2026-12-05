@@ -99,14 +99,30 @@ export default function Repas() {
                 fetchPriority="high"
                 decoding="async"
               />
-              <img
-                src="/ecrans/formule-repas.jpg"
-                alt="Choix d'une formule repas dans l'application Vélona"
-                className="meals-hero-phone meals-hero-phone--formula device-phone"
-                width="297"
-                height="754"
-                decoding="async"
-              />
+              {/* Carte « une semaine de repas » : vraie mise en page (texte net, jours lus dans
+                  les Paramètres) à la place d'une capture d'écran figée. Décorative : le même
+                  contenu est détaillé plus bas (formules, exemples de plats). */}
+              <div className="meals-hero-card" aria-hidden="true">
+                <div className="meals-hero-card-head">
+                  <span className="meals-hero-card-icon"><Icon name="bike" size={20} /></span>
+                  <div>
+                    <strong>Votre semaine Équilibre</strong>
+                    <span>10 repas · livrés {days || "deux fois par semaine"}</span>
+                  </div>
+                </div>
+                <ul>
+                  {MENUS.slice(0, 3).map((dish) => (
+                    <li key={dish.title}>
+                      <img src={dish.photo} alt="" width="56" height="56" decoding="async" />
+                      <div>
+                        <span className="meals-hero-card-type">{dish.type}</span>
+                        <span className="meals-hero-card-name">{dish.title}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="meals-hero-card-foot"><Icon name="leaf" size={16} /> Produits frais du marché, adaptés à votre programme</p>
+              </div>
             </div>
           </div>
         </section>

@@ -86,7 +86,7 @@ async function todayMeals(clientId, today = todayLocal()) {
   if (!plan) return { has_menu: false, items: [], logged: logs.map((l) => l.slot) };
   const items = plan.items.filter((i) => i.day === day);
   const ids = [...new Set(items.map((i) => i.meal_id).filter(Boolean))];
-  const meals = ids.length ? await db.many('SELECT id, name, description FROM meals WHERE id = ANY($1::int[])', [ids]) : [];
+  const meals = ids.length ? await db.many('SELECT id, name, description, photo FROM meals WHERE id = ANY($1::int[])', [ids]) : [];
   const byId = new Map(meals.map((m) => [m.id, m]));
   const delivered = new Set(orders.flatMap((o) => o.items.filter((i) => itemDate(o, i) === today).map((i) => i.slot)));
   const logged = new Set(logs.map((l) => l.slot));
@@ -96,6 +96,7 @@ async function todayMeals(clientId, today = todayLocal()) {
       slot: i.slot, slot_label: SLOT_LABEL[i.slot] || i.slot,
       name: byId.get(i.meal_id) ? byId.get(i.meal_id).name : 'Plat à définir',
       description: byId.get(i.meal_id) ? byId.get(i.meal_id).description : null,
+      photo: byId.get(i.meal_id) ? byId.get(i.meal_id).photo : null,
       delivered: delivered.has(i.slot), logged: logged.has(i.slot),
     })),
   };
