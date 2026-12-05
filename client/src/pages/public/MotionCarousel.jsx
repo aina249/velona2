@@ -160,7 +160,7 @@ export default function MotionCarousel() {
                   <img
                     src={screen.src}
                     alt={clone ? "" : screen.alt}
-                    loading="lazy"
+                    loading="eager"
                     decoding="async"
                   />
                 </figure>

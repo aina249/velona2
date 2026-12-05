@@ -70,7 +70,7 @@ export default function Programmes() {
 
       <main>
         <section className="programmes-hero">
-          <img
+          <img width="270" height="230"
             className="programmes-hero-mark"
             src="/assets/e0ef5960ad04c4b8d8720d585ca27240.png"
             alt=""

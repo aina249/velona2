@@ -11,7 +11,7 @@ export default function Methode() {
 
       {/* Présentation */}
       <section className="methode-hero">
-        <img
+        <img width="270" height="230"
           src="/assets/e0ef5960ad04c4b8d8720d585ca27240.png"
           alt=""
           aria-hidden="true"
@@ -29,7 +29,7 @@ export default function Methode() {
             </p>
           </div>
           <div className="methode-hero-art">
-            <img
+            <img width="341" height="706"
               src="/assets/5e5d6aa832fba37544447d717c4d883d.jpg"
               alt="Tableau de bord client de l'application Vélona"
               className="methode-hero-img"
@@ -70,14 +70,14 @@ export default function Methode() {
           </div>
           <div className="methode-step-art">
             <div className="methode-step-duo">
-              <img
+              <img width="352" height="706"
                 src="/assets/942d99f8b39ecd234f5a51825e0a4df4.jpg"
                 alt="Écran Test de vitalité"
                 className="methode-step-img methode-step-img-main"
                 loading="lazy"
                 decoding="async"
               />
-              <img
+              <img width="341" height="706"
                 src="/assets/f91289445a3f709ebc8cfed53319cf69.jpg"
                 alt="Résultat du test de vitalité"
                 className="methode-step-img methode-step-img-side"
@@ -116,7 +116,7 @@ export default function Methode() {
           <div className="methode-step-art methode-step-art--bilan">
             <div className="methode-bilan-visual">
               <div className="methode-bilan-portrait">
-                <img
+                <img width="465" height="980"
                   src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg"
                   alt="Annick Tchuidjang, nutritionniste"
                   className="methode-bilan-annick"
@@ -158,14 +158,14 @@ export default function Methode() {
           </div>
           <div className="methode-step-art">
             <div className="methode-step-duo">
-              <img
+              <img width="330" height="706"
                 src="/assets/16e40a1b88fa7643b2dc9ffa0962cd58.jpg"
                 alt="Écran Check-in hebdomadaire"
                 className="methode-step-img methode-step-img-main"
                 loading="lazy"
                 decoding="async"
               />
-              <img
+              <img width="312" height="782"
                 src="/assets/6d8aea6bbdc9c39dbba7cae5a7494c89.jpg"
                 alt="Écran de suivi détaillé"
                 className="methode-step-img methode-step-img-side"
@@ -201,7 +201,7 @@ export default function Methode() {
             </ButtonLink>
           </div>
           <div className="methode-step-art">
-            <img
+            <img width="341" height="706"
               src="/assets/b709240e3771d02fe73bfceb4081e83d.jpg"
               alt="Écran Menus de la semaine"
               className="methode-step-img"

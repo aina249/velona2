@@ -105,7 +105,7 @@ export default function Apropos() {
 
             <div className="about-intro-image">
               <div aria-hidden="true" />
-              <img
+              <img width="465" height="980"
                 src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg"
                 alt="Annick Tchuidjang, nutritionniste, fondatrice de Vélona"
                 fetchPriority="high"

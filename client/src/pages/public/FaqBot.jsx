@@ -112,12 +112,13 @@ export default function FaqBot({ bookTo }) {
       ) : null}
 
       <form className="faq-bot-form" onSubmit={(e) => { e.preventDefault(); ask(draft); }}>
+        <label className="faq-bot-label" htmlFor="faq-bot-input">Votre question</label>
         <input
+          id="faq-bot-input"
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Écrivez votre question…"
-          aria-label="Votre question"
           maxLength={300}
         />
         <button type="submit" className="faq-bot-send" disabled={!draft.trim() || typing} aria-label="Envoyer la question">

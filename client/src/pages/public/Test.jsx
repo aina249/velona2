@@ -87,7 +87,7 @@ export default function Test() {
             </div>
             <div className="test-intro-art" aria-hidden="true">
               <div className="test-intro-art-shape" />
-              <img src="/assets/942d99f8b39ecd234f5a51825e0a4df4.jpg" alt="" />
+              <img width="352" height="706" src="/assets/942d99f8b39ecd234f5a51825e0a4df4.jpg" alt="" />
               <span>3 min<br />pour faire le point</span>
             </div>
           </section>

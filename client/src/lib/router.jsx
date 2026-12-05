@@ -77,7 +77,7 @@ export function Link({
         if (onClick) onClick(e);
         if (to.startsWith("#")) {
           const el = document.getElementById(to.slice(1));
-          if (el) el.scrollIntoView({ behavior: "smooth" });
+          if (el) el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         } else {
           navigate(to);
         }

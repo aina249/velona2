@@ -51,21 +51,21 @@ export default function Home() {
         </div>
         <div className="vac-hero-art">
           <div className="vac-hero-bg" />
-          <img
+          <img width="270" height="230"
             src="/assets/e0ef5960ad04c4b8d8720d585ca27240.png"
             alt=""
             className="vac-hero-logo"
             decoding="async"
           />
           <div className="vac-float float2">
-            <img
+            <img width="341" height="706"
               src="/assets/b709240e3771d02fe73bfceb4081e83d.jpg"
               alt="Écran Menus de la semaine de l'application Vélona"
               decoding="async"
             />
           </div>
           <div className="vac-float float1">
-            <img
+            <img width="341" height="706"
               src="/assets/5e5d6aa832fba37544447d717c4d883d.jpg"
               alt="Tableau de bord client de l'application Vélona"
               fetchPriority="high"
@@ -73,7 +73,7 @@ export default function Home() {
             />
           </div>
           <div className="vac-float float3">
-            <img
+            <img width="341" height="706"
               src="/assets/f91289445a3f709ebc8cfed53319cf69.jpg"
               alt="Résultat du test de vitalité"
               decoding="async"
@@ -152,7 +152,7 @@ export default function Home() {
           <div className="vac-services-grid">
             <a href="/contact" className="vac-service-card fade-up">
               <div className="vac-service-img">
-                <img
+                <img width="306" height="782"
                   src="/assets/e1683b31616d5b21b789bfb8336e6a18.jpg"
                   alt="Écran de réservation du bilan"
                   loading="lazy"
@@ -170,7 +170,7 @@ export default function Home() {
             </a>
             <a href="/programmes" className="vac-service-card fade-up">
               <div className="vac-service-img">
-                <img
+                <img width="312" height="782"
                   src="/assets/6d8aea6bbdc9c39dbba7cae5a7494c89.jpg"
                   alt="Écran de suivi détaillé"
                   loading="lazy"
@@ -320,7 +320,7 @@ export default function Home() {
           <div className="vac-nutritionniste-row">
             <div className="vac-nutritionniste-img">
               <div className="vac-nutritionniste-bg" />
-              <img
+              <img width="465" height="980"
                 src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg"
                 alt="Annick Tchuidjang, nutritionniste, au cabinet Vélona"
                 loading="lazy"
@@ -374,7 +374,7 @@ export default function Home() {
 
       <section className="vac-cta-final">
         <div className="vac-cta-card">
-          <img
+          <img width="270" height="230"
             src="/assets/e0ef5960ad04c4b8d8720d585ca27240.png"
             alt=""
             className="vac-cta-logo"

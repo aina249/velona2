@@ -148,7 +148,7 @@ export default function Contact() {
             <aside className="contact-side-stack">
               <section className="contact-details-card">
                 <div className="contact-expert">
-                  <img src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg" alt={contact.practitioner || contact.name} />
+                  <img width="465" height="980" src="/assets/b6e44ca90dfa7a2c0b07f1af5853d642.jpg" alt={contact.practitioner || contact.name} />
                   <p><strong>{contact.practitioner || contact.name}</strong><span>{contact.title} · répond sous 24 h</span></p>
                 </div>
                 <h2>Nous joindre</h2>
@@ -158,7 +158,7 @@ export default function Contact() {
                   {contact.address ? <div><dt>Cabinet</dt><dd>{contact.address}</dd></div> : null}
                   {contact.hours ? <div><dt>Consultations</dt><dd>{contact.hours}</dd></div> : null}
                 </dl>
-                {contact.booking ? <p className="muted small">{contact.booking}</p> : null}
+                {contact.booking ? <p className="contact-booking-rules">{contact.booking}</p> : null}
               </section>
               <section className="contact-test-card">
                 <h2>Pas encore sûr ?</h2>

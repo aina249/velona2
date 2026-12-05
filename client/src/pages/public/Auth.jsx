@@ -10,7 +10,7 @@ export function AuthLayout({ children, title, subtitle }) {
       <header className="auth-header">
         <Link to="/" className="auth-brand" aria-label="Vélona, accueil">
           <img src="/symbol.png" alt="" width="44" height="44" />
-          <img src="/wordmark.png" alt="Vélona" height="30" />
+          <img width="105" src="/wordmark.png" alt="Vélona" height="30" />
         </Link>
         <Link to="/" className="auth-public-link">
           <span aria-hidden="true">←</span>

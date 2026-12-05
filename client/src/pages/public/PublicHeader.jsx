@@ -68,9 +68,22 @@ export default function PublicHeader({
       <PublicRevealObserver />
       <header className="vac-header vac-public-header">
         <div className="vac-header-inner">
+          <a
+            href="#contenu"
+            className="vac-skip-link"
+            onClick={(e) => {
+              const target = document.querySelector("main h1, h1");
+              if (!target) return;
+              e.preventDefault();
+              target.setAttribute("tabindex", "-1");
+              target.focus();
+            }}
+          >
+            Aller au contenu
+          </a>
           <Link to="/" className="vac-brand" aria-label="Vélona, accueil">
             <img src="/symbol.png" alt="" width="30" height="30" />
-            <img src="/wordmark.png" alt="Vélona" height="22" />
+            <img width="77" src="/wordmark.png" alt="Vélona" height="22" />
           </Link>
 
           <nav className="vac-nav vac-nav-desktop" aria-label="Navigation principale">
@@ -138,8 +151,7 @@ export default function PublicHeader({
         rel="noreferrer"
         aria-label="Écrire à Vélona sur WhatsApp"
       >
-        <Icon name="message" size={18} />
-        WhatsApp
+        <Icon name="message" size={24} />
       </a>
     </>
   );

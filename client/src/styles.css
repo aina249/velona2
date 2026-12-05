@@ -73,7 +73,6 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-behavior: smooth;
   scroll-padding-top: 112px;
   scrollbar-gutter: stable;
 }
@@ -4479,13 +4478,6 @@ textarea.input {
   animation-play-state: running;
 }
 
-@supports (animation-timeline: view()) {
-  .vac-home--landing .fade-up {
-    animation: fadeUp linear both;
-    animation-timeline: view();
-    animation-range: entry 5% cover 28%;
-  }
-}
 
 @media (hover: hover) and (pointer: fine) {
   .vac-home--landing .vac-step-card:hover,

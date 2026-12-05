@@ -1238,7 +1238,7 @@
 }
 
 .contact-test-card h2 {
-  color: var(--terra-dark);
+  color: var(--terra-deep);
   font-size: var(--fs-h3);
 }
 
@@ -2868,4 +2868,125 @@
     flex-wrap: wrap;
     overflow-x: visible;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Corrections de l'audit du site public (rapports/audit-design-site-public.md)
+--------------------------------------------------------------------------- */
+
+/* A1. Règles de réservation sur la carte verte : texte blanc (contraste 6,3:1, le maximum sur ce vert) */
+.contact-booking-rules {
+  margin: 12px 0 0;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* A2. Un bloc qui attend son apparition s'affiche dès qu'il reçoit le focus clavier */
+.velona-auto-reveal:focus-within,
+.velona-auto-reveal:focus-visible,
+.velona-reveal--pending:focus-within {
+  opacity: 1;
+  transform: none;
+}
+
+/* A3. Longue adresse e-mail du pied de page : retour à la ligne plutôt que texte coupé */
+.vac-footer-link,
+.vac-footer-desc {
+  overflow-wrap: anywhere;
+}
+
+/* A4. Bouton WhatsApp flottant : rond, compact ; le bas de page reste dégagé */
+.vac-home .vac-whatsapp-fab {
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  min-height: 0;
+  padding: 0;
+}
+
+.vac-home .vac-footer {
+  padding-bottom: 104px;
+}
+
+@media (max-width: 700px) {
+  .vac-home .vac-whatsapp-fab {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+  }
+}
+
+/* A5. Libellés terracotta sur fond clair : teinte foncée (contraste 4,5:1 minimum) */
+.vac-home .vac-eyebrow,
+.vac-about-page .about-kicker,
+.vac-home .test-intro-kicker {
+  color: var(--terra-deep);
+}
+
+.vac-home .vac-cta-card {
+  background: linear-gradient(130deg, var(--terra-dark), var(--terra-deep));
+}
+
+/* A7. Animations décoratives : un seul mouvement de moins de 5 s, puis l'image se pose */
+@media (prefers-reduced-motion: no-preference) {
+  .meals-hero-phone,
+  .meals-hero-card,
+  .vac-home .methode-step-img,
+  .vac-home .methode-bilan-phone,
+  .test-intro-art img {
+    animation-duration: 4.8s;
+    animation-iteration-count: 1;
+  }
+}
+
+/* A8. Lien « Aller au contenu » : invisible jusqu'au premier appui sur Tab */
+.vac-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+
+.vac-skip-link:focus,
+.vac-skip-link:focus-visible {
+  transform: none;
+}
+
+/* A8. Intitulé du champ de l'assistant, au-dessus de la zone de saisie */
+.faq-bot-form {
+  flex-wrap: wrap;
+}
+
+.faq-bot-label {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A8. Questions proposées sur téléphone : elles passent à la ligne, aucune n'est coupée */
+@media (max-width: 640px) {
+  .faq-bot-chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+/* A5. Texte d'introduction de la section application : gris plus foncé (contraste 7:1) */
+.vac-home .vac-app-desc {
+  color: #4f4b44;
+}
+
+/* A8. Images avec largeur et hauteur déclarées : la proportion est gardée quand le CSS ne
+   fixe que la largeur (:where ne pèse rien, toute règle de hauteur existante l'emporte) */
+img:where([width][height]) {
+  height: auto;
 }
